@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>
+try {
+  const saved = localStorage.getItem('color-scheme');
+  if (saved === 'light' || saved === 'dark') {
+    document.querySelector('meta[name="color-scheme"]').content = saved;
+  }
+} catch {}
+</script>
+<title>D Bhattarai &amp; Co | Chartered Accountants (Guwahati &amp; Naharlagun)</title>
+<meta name="description" content="D Bhattarai & Co — Chartered Accountants serving Guwahati (Assam) and Naharlagun (Arunachal Pradesh). Income Tax, GST, Statutory Audit, Company & LLP setup, and Business Advisory.">
+
+<!-- Open Graph & Structured Data -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="D Bhattarai & Co | Chartered Accountants">
+<meta property="og:description" content="Fiduciary Chartered Accountancy practice across Guwahati & Naharlagun: Direct Tax, GST, Statutory Audits, MCA compliance, and Strategic Advisory.">
+<meta property="og:image" content="assets/ca-partner.jpg">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "AccountingService",
+  "name": "D Bhattarai & Co",
+  "image": "assets/ca-logo.png",
+  "telephone": "+918798478199",
+  "email": "d.bhattarai@mail.ca.in",
+  "address": [
+    {
+      "@type": "PostalAddress",
+      "streetAddress": "Aditya Tower, 3rd Floor, G.S. Road, Christian Basti",
+      "addressLocality": "Guwahati",
+      "addressRegion": "Assam",
+      "postalCode": "781005",
+      "addressCountry": "IN"
+    },
+    {
+      "@type": "PostalAddress",
+      "streetAddress": "Near Clock Tower, E-Sector",
+      "addressLocality": "Naharlagun",
+      "addressRegion": "Arunachal Pradesh",
+      "postalCode": "791110",
+      "addressCountry": "IN"
+    }
+  ]
+}
+</script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@24,400,0..1&display=swap" rel="stylesheet">
+
+<!-- Modern Layered Stylesheet -->
+<link rel="stylesheet" href="css/styles.css">
+
+</head>
+<body>
+  <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- 1. Top-Layer Swipeable Executive Navigation Drawer -->
+  <!-- TOP-LAYER SWIPEABLE NAVIGATION DRAWER (<dialog>) -->
+<dialog class="Drawer" id="executiveSlideDrawer" aria-label="Navigation menu">
+  <div class="Drawer-scroller">
+    <nav class="Drawer-sheet" aria-label="Drawer navigation">
+      <!-- Drawer Header -->
+      <div class="drawer-head">
+        <div class="header-brand-cluster">
+          <div class="brand-crest">
+            <picture>
+              <source type="image/webp" srcset="assets/ca-logo-256.webp 1x, assets/ca-logo.webp 2x">
+              <img alt="ICAI Chartered Accountants India Emblem" src="assets/ca-logo.png" width="256" height="190" fetchpriority="low" decoding="async">
+            </picture>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">D Bhattarai &amp; Co</span>
+            <span class="brand-tag">Chartered Accountants</span>
+          </div>
+        </div>
+        <button type="button" class="drawer-close-btn" id="closeSlideMenuBtn" aria-label="Close navigation menu" autofocus>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Categorized Navigation -->
+      <div class="drawer-body">
+        <div>
+          <div class="drawer-group-title">Firm Profile</div>
+          <ul class="drawer-nav-list">
+            <li>
+              <a class="drawer-nav-item" href="#main-content">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">home</span>
+                  <span>Home</span>
+                </span>
+                <span class="material-symbols-outlined drawer-nav-meta" aria-hidden="true">chevron_right</span>
+              </a>
+            </li>
+            <li>
+              <a class="drawer-nav-item" href="#compliance">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">event_note</span>
+                  <span>Statutory Compliance Radar</span>
+                </span>
+                <span class="material-symbols-outlined drawer-nav-meta" aria-hidden="true">chevron_right</span>
+              </a>
+            </li>
+            <li>
+              <a class="drawer-nav-item" href="#about">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">corporate_fare</span>
+                  <span>About Us &amp; Leadership</span>
+                </span>
+                <span class="material-symbols-outlined drawer-nav-meta" aria-hidden="true">chevron_right</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="drawer-group-title">Practice Areas</div>
+          <ul class="drawer-nav-list">
+            <li>
+              <a class="drawer-nav-item" href="#services" data-practice-select="income_tax">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">description</span>
+                  <span>Income Tax Advisory</span>
+                </span>
+                <span class="drawer-nav-meta">ITR &amp; Notices</span>
+              </a>
+            </li>
+            <li>
+              <a class="drawer-nav-item" href="#services" data-practice-select="gst">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">calculate</span>
+                  <span>Goods &amp; Services Tax</span>
+                </span>
+                <span class="drawer-nav-meta">Filings &amp; Audit</span>
+              </a>
+            </li>
+            <li>
+              <a class="drawer-nav-item" href="#services" data-practice-select="audit">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+                  <span>Audit &amp; Statutory Assurance</span>
+                </span>
+                <span class="drawer-nav-meta">Sec 44AB</span>
+              </a>
+            </li>
+            <li>
+              <a class="drawer-nav-item" href="#services" data-practice-select="company_llp">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">domain</span>
+                  <span>Company &amp; LLP Incorporation</span>
+                </span>
+                <span class="drawer-nav-meta">MCA V3</span>
+              </a>
+            </li>
+            <li>
+              <a class="drawer-nav-item" href="#services" data-practice-select="advisory">
+                <span class="drawer-nav-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">comment</span>
+                  <span>Business Advisory &amp; Virtual CFO</span>
+                </span>
+                <span class="drawer-nav-meta">CMA Data</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="drawer-group-title">Regional Chambers</div>
+          <div class="drawer-nav-list">
+            <a class="drawer-hub-card" href="#offices">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                <strong style="font-size:0.85rem;">Guwahati Head Office</strong>
+                <span style="font-size:0.7rem;font-weight:700;color:var(--status-ok-fg);">Assam Hub</span>
+              </div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-block-start:0.2rem;">+91 87984 78199 • d.bhattarai@mail.ca.in</div>
+            </a>
+            <a class="drawer-hub-card" href="#offices">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                <strong style="font-size:0.85rem;">Naharlagun Branch</strong>
+                <span style="font-size:0.7rem;font-weight:700;color:var(--status-ok-fg);">Arunachal Hub</span>
+              </div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-block-start:0.2rem;">+91 87984 78199 • arunachal@dbhattarai.co.in</div>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drawer Footer: Appearance Setting & Direct CTA -->
+      <div class="drawer-footer">
+        <div class="theme-control">
+          <span class="drawer-group-title" id="themeGroupLabel" style="margin-block-end:0;">Appearance</span>
+          <div class="theme-segmented" role="group" aria-labelledby="themeGroupLabel">
+            <button type="button" class="theme-option-btn" data-theme-choice="system" aria-pressed="true">
+              <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">contrast</span>
+              <span id="themeSystemLabel">System</span>
+            </button>
+            <button type="button" class="theme-option-btn" data-theme-choice="light" aria-pressed="false">
+              <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">light_mode</span>
+              <span>Light</span>
+            </button>
+            <button type="button" class="theme-option-btn" data-theme-choice="dark" aria-pressed="false">
+              <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">dark_mode</span>
+              <span>Dark</span>
+            </button>
+          </div>
+        </div>
+
+        <a class="btn btn-primary" href="#consultation" id="drawerConsultBtn">
+          <span>Book a Consultation</span>
+          <span class="material-symbols-outlined btn-arrow" aria-hidden="true">arrow_forward</span>
+        </a>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);">
+          <span style="display:inline-flex;align-items:center;gap:0.3rem;">
+            <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">verified</span>
+            ICAI Regulated Firm
+          </span>
+          <a class="whatsapp-text-link" style="font-weight:700;" href="https://wa.me/918798478199" rel="noopener noreferrer" target="_blank">
+            WhatsApp Desk →
+          </a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</dialog>
+
+
+  <!-- 2. Statutory Due Date Marquee Alert Ticker -->
+  <!-- STATUTORY ALERT TICKER BANNER -->
+<aside aria-label="Statutory due date alerts" class="ticker-bar" id="statutoryTicker" data-paused="false">
+  <div class="container ticker-inner">
+    <div class="ticker-left">
+      <span class="ticker-badge">
+        <span class="material-symbols-outlined" style="font-size:0.9rem;" aria-hidden="true">campaign</span>
+        <span>Statutory Alert</span>
+      </span>
+      <div class="ticker-viewport">
+        <div class="ticker-track">
+          <span><strong>GST:</strong> GSTR-3B Due on 20th</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span><strong>Advance Tax:</strong> Quarterly Tranche Due 15th</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span><strong>MCA:</strong> V3 Annual LLP-11 &amp; AOC-4 Window Active</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span><strong>TDS Deposit:</strong> Section 194C/194J Due 7th</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span aria-hidden="true"><strong>GST:</strong> GSTR-3B Due on 20th</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span aria-hidden="true"><strong>Advance Tax:</strong> Quarterly Tranche Due 15th</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span aria-hidden="true"><strong>MCA:</strong> V3 Annual LLP-11 &amp; AOC-4 Window Active</span>
+          <span class="ticker-sep" aria-hidden="true">•</span>
+          <span aria-hidden="true"><strong>TDS Deposit:</strong> Section 194C/194J Due 7th</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticker-controls">
+      <button type="button" class="ticker-toggle-btn" id="tickerToggleBtn">
+        <span class="material-symbols-outlined" id="tickerToggleIcon" style="font-size:0.9rem;" aria-hidden="true">pause</span>
+        <span id="tickerToggleText">Pause alerts</span>
+      </button>
+      <div class="ticker-meta">
+        <span>ICAI Regd</span>
+        <span aria-hidden="true">|</span>
+        <a href="#offices">Guwahati &amp; Naharlagun →</a>
+      </div>
+    </div>
+  </div>
+</aside>
+
+
+  <!-- 3. State-Aware Sticky Header & Scrollspy Navigation -->
+  <!-- STATE-AWARE STICKY HEADER & SCROLLSPY NAVIGATION -->
+<div class="site-header-wrap" id="siteHeaderWrap">
+  <header class="site-header">
+    <div class="container header-inner">
+      <!-- Left: Drawer Trigger + ICAI Emblem & Firm Identity -->
+      <div class="header-brand-cluster">
+        <button
+          type="button"
+          class="menu-trigger-btn"
+          id="openSlideMenuBtn"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="executiveSlideDrawer">
+          <span class="material-symbols-outlined" style="font-size:1.25rem;" aria-hidden="true">menu</span>
+          <span>Menu</span>
+        </button>
+
+        <a class="brand-link" href="#main-content">
+          <span class="brand-crest">
+            <picture>
+              <source type="image/webp" srcset="assets/ca-logo-256.webp 1x, assets/ca-logo.webp 2x">
+              <img alt="ICAI Chartered Accountants India Emblem" src="assets/ca-logo.png" width="256" height="190" decoding="async">
+            </picture>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">D Bhattarai &amp; Co</span>
+            <span class="brand-tag">Chartered Accountants</span>
+          </span>
+        </a>
+      </div>
+
+      <!-- Center: Scrollspy Primary Navigation -->
+      <nav class="header-nav" aria-label="Primary">
+        <a href="#compliance">Compliance</a>
+        <a href="#services">Services</a>
+        <a href="#about">About</a>
+        <a href="#offices">Offices</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <!-- Right: Direct Telephone & Primary Consultation CTA -->
+      <div class="header-actions">
+        <a class="header-phone tabular-nums" href="tel:+918798478199">
+          <span class="material-symbols-outlined" style="font-size:1.1rem;color:var(--brand-gold-text);" aria-hidden="true">phone</span>
+          <span>+91 87984 78199</span>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#consultation">
+          <span>Book a Consultation</span>
+          <span class="material-symbols-outlined btn-arrow" style="font-size:1rem;" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+    </div>
+  </header>
+</div>
+
+
+  <!-- Main Content Flow -->
+  <main id="main-content" tabindex="-1">
+    <!-- 4. Hero Proposition & Priority Callback Lead Form -->
+    <!-- HERO SECTION: Executive Split Layout -->
+<section class="hero-section">
+  <div class="container hero-grid">
+    <!-- Left Column: Brand Proposition -->
+    <div class="hero-copy">
+      <div class="eyebrow">
+        <span class="eyebrow-rule" aria-hidden="true"></span>
+        <span>Your Partner in Growth</span>
+      </div>
+
+      <h1 class="hero-title">
+        Expert accounting.<br>
+        Strategic advice.<br>
+        <span class="hero-title-accent">A more secure tomorrow.</span>
+      </h1>
+
+      <p class="hero-lead">
+        D Bhattarai &amp; Co provides reliable and practical solutions in Income Tax, GST, Audit, Assurance, and Business Advisory—so you can focus on building your enterprise with confidence.
+      </p>
+
+      <div class="hero-cta-row">
+        <a class="btn btn-primary btn-lg" href="#consultation">
+          <span>Book a Consultation</span>
+          <span class="material-symbols-outlined btn-arrow" style="font-size:1.1rem;" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a class="btn btn-secondary btn-lg" href="#services">
+          <span>Our Services</span>
+        </a>
+      </div>
+
+      <ul class="hero-trust-list">
+        <li class="hero-trust-item">
+          <span class="material-symbols-outlined hero-trust-icon" aria-hidden="true">verified_user</span>
+          <div>
+            <div class="hero-trust-title">ICAI Regulated</div>
+            <div class="hero-trust-sub">Statutory Standards</div>
+          </div>
+        </li>
+        <li class="hero-trust-item">
+          <span class="material-symbols-outlined hero-trust-icon" aria-hidden="true">lock</span>
+          <div>
+            <div class="hero-trust-title">100% Confidential</div>
+            <div class="hero-trust-sub">Fiduciary Privacy</div>
+          </div>
+        </li>
+        <li class="hero-trust-item">
+          <span class="material-symbols-outlined hero-trust-icon" aria-hidden="true">bolt</span>
+          <div>
+            <div class="hero-trust-title">Rapid Response</div>
+            <div class="hero-trust-sub">Direct Partner Access</div>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Right Column: Senior Partner Portrait & Instant Callback Card -->
+    <div>
+      <div class="hero-card">
+        <div class="hero-portrait-wrap">
+          <picture>
+            <source type="image/webp" srcset="assets/ca-partner-640.webp 640w, assets/ca-partner.webp 1024w" sizes="(max-width: 1023px) 100vw, 42vw">
+            <img
+              alt="D. Bhattarai, FCA - Senior Chartered Accountant at executive desk"
+              src="assets/ca-partner.jpg"
+              width="1024"
+              height="682"
+              fetchpriority="high"
+              decoding="async">
+          </picture>
+          <div class="hero-portrait-scrim" aria-hidden="true"></div>
+          <div class="hero-portrait-badge">
+            <div class="hero-portrait-name">
+              <span>D. Bhattarai, FCA</span>
+              <span class="founder-pill">Founder</span>
+            </div>
+            <div class="hero-portrait-role">Fellow Chartered Accountant • Managing Partner</div>
+          </div>
+        </div>
+
+        <div class="hero-callback-box">
+          <div class="hero-callback-top">
+            <span class="eyebrow" id="heroCallbackHeading">Instant Assistance</span>
+            <span class="live-pill">
+              <span class="live-dot live-dot--pulse" aria-hidden="true"></span>
+              <span>Available Today</span>
+            </span>
+          </div>
+
+          <form class="form-stack" id="heroQuickCallbackForm" aria-labelledby="heroCallbackHeading" style="gap:0.75rem;">
+            <div class="hero-callback-grid">
+              <div class="field">
+                <label class="visually-hidden" for="heroCallbackName">Your Name</label>
+                <input
+                  id="heroCallbackName"
+                  name="name"
+                  type="text"
+                  class="form-control form-control--compact"
+                  placeholder="Your Name"
+                  required
+                  minlength="2"
+                  maxlength="80"
+                  autocomplete="name"
+                  enterkeyhint="next"
+                  aria-invalid="false"
+                  data-error="heroCallbackNameError">
+                <span id="heroCallbackNameError" class="error-msg">
+                  <span role="img" aria-label="Error">!</span> Enter your name.
+                </span>
+              </div>
+
+              <div class="field">
+                <label class="visually-hidden" for="heroCallbackPhone">Mobile Number</label>
+                <input
+                  id="heroCallbackPhone"
+                  name="phone"
+                  type="tel"
+                  inputmode="tel"
+                  class="form-control form-control--compact tabular-nums"
+                  placeholder="Mobile Number"
+                  required
+                  pattern="[+0-9\s\-()]{8,20}"
+                  autocomplete="tel"
+                  enterkeyhint="next"
+                  aria-invalid="false"
+                  data-error="heroCallbackPhoneError">
+                <span id="heroCallbackPhoneError" class="error-msg">
+                  <span role="img" aria-label="Error">!</span> Enter a valid phone number.
+                </span>
+              </div>
+            </div>
+
+            <div class="hero-callback-submit-row">
+              <div class="field">
+                <label class="visually-hidden" for="heroCallbackTopic">Advisory Topic</label>
+                <select id="heroCallbackTopic" name="topic" class="form-control form-control--compact">
+                  <option value="Income Tax">Need help with Income Tax</option>
+                  <option value="GST">GST Filing or Notice</option>
+                  <option value="Company / LLP">Company / LLP Setup</option>
+                  <option value="Statutory Audit">Statutory Audit Inquiry</option>
+                </select>
+              </div>
+              <button class="btn btn-primary btn-sm" id="heroCallbackSubmitBtn" type="submit">
+                Request Call
+              </button>
+            </div>
+            <div id="heroCallbackStatus" role="status" aria-live="polite" style="font-size:0.78rem;color:var(--status-ok-fg);font-weight:600;" hidden></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="hero-hub-strip">
+        <span>
+          <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">location_on</span>
+          Guwahati Head Office
+        </span>
+        <span>
+          <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">location_on</span>
+          Naharlagun Branch
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+    <!-- 5. Four Institutional Pillars & Credentials -->
+    <!-- SECTION: FOUR INSTITUTIONAL PILLARS -->
+<section class="section section-surface" aria-labelledby="trustPillarsTitle">
+  <div class="container">
+    <h2 id="trustPillarsTitle" class="visually-hidden">Core Institutional Standards</h2>
+    <ul class="pillars-grid">
+      <li class="pillar-card scroll-reveal-card">
+        <div class="icon-box" aria-hidden="true">
+          <span class="material-symbols-outlined">lock</span>
+        </div>
+        <h3 class="pillar-title">Professional &amp; Confidential</h3>
+        <p class="pillar-desc">Your financial records and tax matters remain strictly protected.</p>
+      </li>
+      <li class="pillar-card scroll-reveal-card">
+        <div class="icon-box" aria-hidden="true">
+          <span class="material-symbols-outlined">calendar_month</span>
+        </div>
+        <h3 class="pillar-title">Timely Compliance Support</h3>
+        <p class="pillar-desc">Stay ahead of statutory windows with disciplined, accurate filings.</p>
+      </li>
+      <li class="pillar-card scroll-reveal-card">
+        <div class="icon-box" aria-hidden="true">
+          <span class="material-symbols-outlined">account_balance</span>
+        </div>
+        <h3 class="pillar-title">Business-Focused Advice</h3>
+        <p class="pillar-desc">Practical, capital-conscious guidance tailored for sustainable growth.</p>
+      </li>
+      <li class="pillar-card scroll-reveal-card">
+        <div class="icon-box" aria-hidden="true">
+          <span class="material-symbols-outlined">verified</span>
+        </div>
+        <h3 class="pillar-title">Practical Guidance</h3>
+        <p class="pillar-desc">Clear statutory explanations and structured action you can rely on.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+
+    <!-- 6. Realtime Statutory Compliance Radar & Calendar Engine -->
+    <!-- SECTION: INTERACTIVE STATUTORY COMPLIANCE RADAR & CALENDAR -->
+<section class="section section-subtle" id="compliance" tabindex="-1">
+  <div class="container">
+    <!-- Section Header & Real-Time Clock Controls -->
+    <div class="section-head section-head--split">
+      <div>
+        <div class="eyebrow">
+          <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">event_note</span>
+          <span>Tax &amp; Regulatory Radar</span>
+        </div>
+        <h2 class="section-title">Upcoming Compliance Deadlines</h2>
+        <p class="section-subtitle">Keep your corporate and individual filings clear of statutory interest and late fees.</p>
+      </div>
+
+      <div class="compliance-toolbar">
+        <div class="clock-capsule">
+          <span class="live-dot live-dot--pulse" style="color:var(--status-ok-fg);" aria-hidden="true"></span>
+          <span class="clock-text" id="realtimeLiveClock">Syncing IST clock...</span>
+          <span class="clock-tag">Live IST</span>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          id="toggleCalendarBtn"
+          aria-expanded="true"
+          aria-controls="realtimeCalendarContainer">
+          <span class="material-symbols-outlined" style="font-size:1.05rem;color:var(--brand-gold-text);" aria-hidden="true">calendar_month</span>
+          <span id="calendarToggleText">Hide Calendar</span>
+          <span class="material-symbols-outlined" id="calendarToggleIcon" style="font-size:1.05rem;" aria-hidden="true">expand_less</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Interactive Monthly Calendar & Urgency Radar Panel -->
+    <div class="radar-panel" id="realtimeCalendarContainer">
+      <div class="radar-grid">
+        <!-- Left: Monthly Grid -->
+        <div>
+          <div class="cal-header">
+            <div class="cal-title-group">
+              <div class="icon-box" style="margin-block-end:0;inline-size:2.35rem;block-size:2.35rem;" aria-hidden="true">
+                <span class="material-symbols-outlined" style="font-size:1.2rem;">calendar_today</span>
+              </div>
+              <div>
+                <h3 class="cal-title" id="calendarMonthYearTitle">Loading Month...</h3>
+                <div class="cal-subtitle" id="calendarViewingSubtitle">Synchronized Real-Time Statutory Due Dates</div>
+              </div>
+            </div>
+
+            <div class="cal-nav-group">
+              <button type="button" class="cal-nav-btn" id="calPrevBtn" aria-label="Previous month">
+                <span class="material-symbols-outlined" style="font-size:1.1rem;" aria-hidden="true">chevron_left</span>
+              </button>
+              <button type="button" class="cal-nav-btn" id="calTodayBtn">Today</button>
+              <button type="button" class="cal-nav-btn" id="calNextBtn" aria-label="Next month">
+                <span class="material-symbols-outlined" style="font-size:1.1rem;" aria-hidden="true">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>Mon</span>
+            <span>Tue</span>
+            <span>Wed</span>
+            <span>Thu</span>
+            <span>Fri</span>
+            <span>Sat</span>
+            <span class="cal-sun">Sun</span>
+          </div>
+
+          <div class="cal-days" id="calendarDaysGrid" role="group" aria-label="Monthly compliance calendar days"></div>
+
+          <div class="cal-legend">
+            <div class="cal-legend-items">
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--gstr3b" aria-hidden="true"></span> 20th GSTR-3B</span>
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--tds" aria-hidden="true"></span> 7th TDS Deposit</span>
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--advtax" aria-hidden="true"></span> 15th Adv. Tax / PF</span>
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--mca" aria-hidden="true"></span> 30/31st MCA / ITR</span>
+            </div>
+            <span style="color:var(--brand-gold-text);font-weight:600;">Select any date to inspect filing urgency</span>
+          </div>
+        </div>
+
+        <!-- Right: Regulatory Urgency Dashboard -->
+        <aside class="radar-dashboard" aria-label="Regulatory urgency summary">
+          <div>
+            <div class="radar-dash-head">
+              <span class="eyebrow">
+                <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">radar</span>
+                <span>Regulatory Urgency Radar</span>
+              </span>
+              <span class="quarter-badge" id="radarQuarterBadge">FY 2026-27</span>
+            </div>
+            <h3 id="radarSelectedDateLabel" style="font-size:1rem;font-weight:700;margin-block-start:0.5rem;">Viewing: Today</h3>
+            <p style="font-size:0.8125rem;color:var(--text-muted);margin-block-start:0.25rem;">
+              Urgency parameters update dynamically from the active calendar reference date.
+            </p>
+          </div>
+
+          <div class="radar-meters">
+            <div class="meter-row">
+              <div class="meter-labels">
+                <label class="meter-label-urgent" for="radarCriticalProgress">Critical Filings (≤ 7 Days)</label>
+                <strong class="tabular-nums" id="radarCriticalCount">0 Pending</strong>
+              </div>
+              <progress class="meter-progress meter-progress--urgent" id="radarCriticalProgress" max="100" value="25"></progress>
+            </div>
+
+            <div class="meter-row">
+              <div class="meter-labels">
+                <label class="meter-label-warn" for="radarUpcomingProgress">Upcoming Filings (8–15 Days)</label>
+                <strong class="tabular-nums" id="radarUpcomingCount">0 Approaching</strong>
+              </div>
+              <progress class="meter-progress meter-progress--warn" id="radarUpcomingProgress" max="100" value="25"></progress>
+            </div>
+
+            <div class="meter-row">
+              <div class="meter-labels">
+                <label class="meter-label-ok" for="radarOpenProgress">Open Window (&gt; 15 Days)</label>
+                <strong class="tabular-nums" id="radarOpenCount">0 Open</strong>
+              </div>
+              <progress class="meter-progress meter-progress--ok" id="radarOpenProgress" max="100" value="50"></progress>
+            </div>
+          </div>
+
+          <div class="next-deadline-card">
+            <div class="next-deadline-left">
+              <div class="next-deadline-icon" aria-hidden="true">
+                <span class="material-symbols-outlined">priority_high</span>
+              </div>
+              <div>
+                <div style="font-size:0.65rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);">Next Statutory Deadline</div>
+                <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);" id="radarNextDeadlineTitle">Loading...</div>
+                <div class="tabular-nums" style="font-size:0.75rem;font-weight:700;color:var(--status-urgent-fg);" id="radarNextDeadlineTime">Calculating...</div>
+              </div>
+            </div>
+            <a class="btn btn-primary btn-sm" href="#consultation" id="radarNextActionBtn" data-practice-select="income_tax">
+              File Now →
+            </a>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Reactive Filter Controls -->
+    <div class="filter-bar">
+      <div class="filter-pills" id="deadlineFilters" role="group" aria-label="Filter deadlines by urgency">
+        <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">
+          <span>All Deadlines</span>
+          <span class="tabular-nums" id="filterCountAll">(4)</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="critical" aria-pressed="false">
+          <span class="material-symbols-outlined" style="font-size:0.95rem;color:var(--status-urgent-fg);" aria-hidden="true">error</span>
+          <span>Critical</span>
+          <span class="tabular-nums" id="filterCountCritical">(0)</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="upcoming" aria-pressed="false">
+          <span class="material-symbols-outlined" style="font-size:0.95rem;color:var(--status-warn-fg);" aria-hidden="true">schedule</span>
+          <span>Upcoming</span>
+          <span class="tabular-nums" id="filterCountUpcoming">(0)</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="open" aria-pressed="false">
+          <span class="material-symbols-outlined" style="font-size:0.95rem;color:var(--status-ok-fg);" aria-hidden="true">check_circle</span>
+          <span>Open Window</span>
+          <span class="tabular-nums" id="filterCountOpen">(0)</span>
+        </button>
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:0.35rem;">
+        <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">speed</span>
+        <span>Urgency calculated live from remaining days</span>
+      </div>
+    </div>
+
+    <!-- Dynamic Deadlines Grid -->
+    <div class="deadlines-grid" id="deadlinesGrid"></div>
+  </div>
+</section>
+
+
+    <!-- 7. Comprehensive Practice Areas & Services Grid -->
+    <!-- SECTION: PRACTICE AREAS & SERVICES -->
+<section class="section section-surface" id="services" tabindex="-1">
+  <div class="container">
+    <div class="section-head section-head--split">
+      <div>
+        <div class="eyebrow">
+          <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">work</span>
+          <span>Practice Areas</span>
+        </div>
+        <h2 class="section-title">Our Services</h2>
+        <p class="section-subtitle">
+          Precision accounting, rigorous statutory audits, and forward-looking tax strategy for modern enterprises and high-net-worth individuals.
+        </p>
+      </div>
+
+      <a class="btn btn-secondary btn-sm" href="#consultation">
+        <span>Schedule Advisory</span>
+        <span class="material-symbols-outlined btn-arrow" style="font-size:1rem;" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+
+    <div class="services-grid">
+      <article class="service-card scroll-reveal-card">
+        <div>
+          <div class="service-card-top">
+            <div class="icon-box" aria-hidden="true">
+              <span class="material-symbols-outlined">description</span>
+            </div>
+            <span class="service-index" aria-hidden="true">01</span>
+          </div>
+          <h3 class="service-title">Income Tax</h3>
+          <p class="service-kicker">Returns, planning and assessments</p>
+          <p class="service-desc">
+            Comprehensive Direct Tax management including Individual &amp; Corporate ITR filing, Advance Tax forecasting, scrutiny representation, and CIT(A) appellate litigation.
+          </p>
+        </div>
+        <div class="card-meta-row">
+          <span class="card-meta-tags">ITR 1–7 • Scrutiny • Sec 148</span>
+          <a class="card-action-link" href="#consultation" data-practice-select="income_tax">Consult CA →</a>
+        </div>
+      </article>
+
+      <article class="service-card scroll-reveal-card">
+        <div>
+          <div class="service-card-top">
+            <div class="icon-box" aria-hidden="true">
+              <span class="material-symbols-outlined">calculate</span>
+            </div>
+            <span class="service-index" aria-hidden="true">02</span>
+          </div>
+          <h3 class="service-title">Goods &amp; Services Tax</h3>
+          <p class="service-kicker">Registration, returns and compliance</p>
+          <p class="service-desc">
+            End-to-end Indirect Tax advisory: registrations, monthly and quarterly filings (GSTR-1, 3B), annual audits (GSTR-9/9C), ITC reconciliations, and notice replies.
+          </p>
+        </div>
+        <div class="card-meta-row">
+          <span class="card-meta-tags">GSTR-1/3B • 9C • ITC Audit</span>
+          <a class="card-action-link" href="#consultation" data-practice-select="gst">Consult CA →</a>
+        </div>
+      </article>
+
+      <article class="service-card scroll-reveal-card">
+        <div>
+          <div class="service-card-top">
+            <div class="icon-box" aria-hidden="true">
+              <span class="material-symbols-outlined">bar_chart</span>
+            </div>
+            <span class="service-index" aria-hidden="true">03</span>
+          </div>
+          <h3 class="service-title">Accounting &amp; Bookkeeping</h3>
+          <p class="service-kicker">Organised records and financial reporting</p>
+          <p class="service-desc">
+            Cloud and on-premise ledger management, monthly bank reconciliations, custom Management Information Systems (MIS), and compliant financial statements.
+          </p>
+        </div>
+        <div class="card-meta-row">
+          <span class="card-meta-tags">Tally • Zoho • MIS • Ledgers</span>
+          <a class="card-action-link" href="#consultation" data-practice-select="accounting">Consult CA →</a>
+        </div>
+      </article>
+
+      <article class="service-card scroll-reveal-card">
+        <div>
+          <div class="service-card-top">
+            <div class="icon-box" aria-hidden="true">
+              <span class="material-symbols-outlined">groups</span>
+            </div>
+            <span class="service-index" aria-hidden="true">04</span>
+          </div>
+          <h3 class="service-title">Audit &amp; Assurance</h3>
+          <p class="service-kicker">Statutory and internal audit support</p>
+          <p class="service-desc">
+            Independent verification conforming to ICAI auditing standards: Statutory Corporate Audits, Tax Audits under Section 44AB, internal control reviews, and forensic checks.
+          </p>
+        </div>
+        <div class="card-meta-row">
+          <span class="card-meta-tags">Sec 44AB • Statutory • Internal</span>
+          <a class="card-action-link" href="#consultation" data-practice-select="audit">Consult CA →</a>
+        </div>
+      </article>
+
+      <article class="service-card scroll-reveal-card">
+        <div>
+          <div class="service-card-top">
+            <div class="icon-box" aria-hidden="true">
+              <span class="material-symbols-outlined">corporate_fare</span>
+            </div>
+            <span class="service-index" aria-hidden="true">05</span>
+          </div>
+          <h3 class="service-title">Company &amp; LLP</h3>
+          <p class="service-kicker">Incorporation, compliance and advisory</p>
+          <p class="service-desc">
+            Entity setup across Assam and Arunachal Pradesh: Private Limited, OPC, Section 8, and LLPs. Annual ROC e-filings, share transfers, and director KYC.
+          </p>
+        </div>
+        <div class="card-meta-row">
+          <span class="card-meta-tags">SPICe+ • MCA V3 • ROC</span>
+          <a class="card-action-link" href="#consultation" data-practice-select="company_llp">Consult CA →</a>
+        </div>
+      </article>
+
+      <article class="service-card scroll-reveal-card">
+        <div>
+          <div class="service-card-top">
+            <div class="icon-box" aria-hidden="true">
+              <span class="material-symbols-outlined">comment</span>
+            </div>
+            <span class="service-index" aria-hidden="true">06</span>
+          </div>
+          <h3 class="service-title">Business Advisory</h3>
+          <p class="service-kicker">Practical solutions for sustainable growth</p>
+          <p class="service-desc">
+            Strategic financial navigation for expanding enterprises: Virtual CFO oversight, bank project financing reports (CMA Data), cash-flow budgeting, and structuring.
+          </p>
+        </div>
+        <div class="card-meta-row">
+          <span class="card-meta-tags">Virtual CFO • CMA • Due Diligence</span>
+          <a class="card-action-link" href="#consultation" data-practice-select="advisory">Consult CA →</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+
+    <!-- 8. Leadership Ethos & Engagement Standards -->
+    <!-- SECTION: ABOUT & FIDUCIARY COMMITMENT -->
+<section class="section section-dark" id="about" tabindex="-1">
+  <div class="container about-grid">
+    <div>
+      <div class="eyebrow">
+        <span class="eyebrow-rule" aria-hidden="true"></span>
+        <span>About D Bhattarai &amp; Co</span>
+      </div>
+      <h2 class="section-title" style="margin-block-start:0.75rem;">
+        Committed to your financial success
+      </h2>
+
+      <div class="about-hub-pills">
+        <div class="about-hub-pill">
+          <div class="about-hub-city">Guwahati</div>
+          <div class="about-hub-role">Assam Financial Center</div>
+        </div>
+        <div class="about-hub-pill">
+          <div class="about-hub-city">Naharlagun</div>
+          <div class="about-hub-role">Arunachal Pradesh Hub</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="about-body">
+      <p class="about-lead">
+        We combine professional expertise with a practical, client-focused approach to deliver clear advice and reliable support. Our focus is on building long-term relationships based on accuracy, integrity, and trust.
+      </p>
+      <p class="about-copy">
+        Every engagement is directly supervised by senior Chartered Accountants, ensuring statutory submissions conform with Institute of Chartered Accountants of India (ICAI) standards and evolving CBDT, CBIC, and MCA mandates.
+      </p>
+
+      <!-- Native Exclusive Accordion for Fiduciary Engagement Standards -->
+      <div class="ethos-accordion" aria-label="Fiduciary practice standards">
+        <details class="ethos-item" name="ethos" open>
+          <summary class="ethos-summary">Direct Partner Supervision &amp; Quality Control</summary>
+          <p class="ethos-content">
+            Every tax opinion, financial statement, and statutory audit report undergoes partner-level review before submission, eliminating compliance blind spots.
+          </p>
+        </details>
+        <details class="ethos-item" name="ethos">
+          <summary class="ethos-summary">Proactive Notice &amp; Litigation Readiness</summary>
+          <p class="ethos-content">
+            Structured documentation trails for GST ITC reconciliations, Section 148/143(2) Income Tax assessments, and bank CMA appraisals keep your business audit-ready year-round.
+          </p>
+        </details>
+        <details class="ethos-item" name="ethos">
+          <summary class="ethos-summary">Dedicated Assam &amp; Arunachal Pradesh Representation</summary>
+          <p class="ethos-content">
+            In-person chamber consultations in Guwahati and Naharlagun backed by seamless virtual advisory for commercial, contractor, and institutional clients across Northeast India.
+          </p>
+        </details>
+      </div>
+
+      <div class="about-actions">
+        <a class="btn btn-gold" href="#consultation">
+          <span>Book Advisory Review</span>
+          <span class="material-symbols-outlined btn-arrow" style="font-size:1rem;" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a
+          class="btn btn-ghost-dark"
+          href="https://wa.me/918798478199?text=Hello%20D%20Bhattarai%20%26%20Co%2C%20I%20would%20like%20to%20enquire%20about%20your%20Chartered%20Accountancy%20services."
+          rel="noopener noreferrer"
+          target="_blank">
+          <span class="material-symbols-outlined" style="font-size:1.1rem;color:#5eead4;" aria-hidden="true">chat</span>
+          <span>WhatsApp Partner</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+    <!-- 9. Regional Office Chambers (Guwahati & Naharlagun) -->
+    <!-- SECTION: REGIONAL OFFICE CHAMBERS -->
+<section class="section section-canvas" id="offices" tabindex="-1">
+  <div class="container">
+    <div class="section-head section-head--centered">
+      <div class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">apartment</span>
+        <span>Regional Offices</span>
+      </div>
+      <h2 class="section-title">Dedicated Presence in Guwahati &amp; Naharlagun</h2>
+      <p class="section-subtitle">
+        Serving corporate entities, traders, contractors, professionals, and institutions across Assam, Arunachal Pradesh, and Northeast India.
+      </p>
+    </div>
+
+    <div class="offices-grid">
+      <!-- Hub 1: Guwahati -->
+      <article class="office-card scroll-reveal-card">
+        <div>
+          <div class="office-top">
+            <span class="office-state-chip">
+              <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">location_on</span>
+              <span>Assam Central Hub</span>
+            </span>
+            <span class="live-pill" id="guwahatiStatusBadge">
+              <span class="live-dot live-dot--pulse" aria-hidden="true"></span>
+              <span id="guwahatiStatusText">In-Person &amp; Virtual Appointments</span>
+            </span>
+          </div>
+
+          <h3 class="office-title" style="margin-block-start:1rem;">Guwahati Office</h3>
+          <p style="font-size:0.875rem;color:var(--text-muted);margin-block-end:1rem;">
+            Central chamber handling corporate statutory audits, GST litigation, and Direct Tax representation for commercial entities.
+          </p>
+
+          <div class="office-details">
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+              <span>Aditya Tower, 3rd Floor, G.S. Road, Christian Basti, Guwahati, Assam 781005</span>
+            </div>
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">call</span>
+              <a class="tabular-nums" href="tel:+918798478199">+91 87984 78199</a>
+            </div>
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              <a href="mailto:d.bhattarai@mail.ca.in">d.bhattarai@mail.ca.in</a>
+            </div>
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>Monday – Saturday: 10:00 AM – 7:00 PM IST</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="office-actions">
+          <a class="btn btn-primary btn-sm" href="tel:+918798478199">
+            <span class="material-symbols-outlined" style="font-size:0.95rem;" aria-hidden="true">phone</span>
+            <span>Call Guwahati Hub</span>
+          </a>
+          <div class="office-links-inline">
+            <a href="https://maps.google.com/?q=Christian+Basti+Guwahati+Assam" rel="noopener noreferrer" target="_blank">Directions</a>
+            <a class="whatsapp-text-link" href="https://wa.me/918798478199?text=Hello%20Guwahati%20Office%2C%20I%20would%20like%20to%20consult%20a%20CA." rel="noopener noreferrer" target="_blank">WhatsApp →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Hub 2: Naharlagun -->
+      <article class="office-card scroll-reveal-card">
+        <div>
+          <div class="office-top">
+            <span class="office-state-chip">
+              <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">location_on</span>
+              <span>Arunachal Pradesh Hub</span>
+            </span>
+            <span class="live-pill" id="naharlagunStatusBadge">
+              <span class="live-dot live-dot--pulse" aria-hidden="true"></span>
+              <span id="naharlagunStatusText">In-Person &amp; Virtual Appointments</span>
+            </span>
+          </div>
+
+          <h3 class="office-title" style="margin-block-start:1rem;">Naharlagun Office</h3>
+          <p style="font-size:0.875rem;color:var(--text-muted);margin-block-end:1rem;">
+            Serving local enterprises, infrastructure contractors, institutions, and individuals with specialized tax compliance and registrations.
+          </p>
+
+          <div class="office-details">
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+              <span>Near Clock Tower, E-Sector, Naharlagun, Papum Pare, Arunachal Pradesh 791110</span>
+            </div>
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">call</span>
+              <a class="tabular-nums" href="tel:+918798478199">+91 87984 78199</a>
+            </div>
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              <a href="mailto:arunachal@dbhattarai.co.in">arunachal@dbhattarai.co.in</a>
+            </div>
+            <div class="office-detail-row">
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              <span>Monday – Saturday: 10:00 AM – 6:30 PM IST</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="office-actions">
+          <a class="btn btn-primary btn-sm" href="tel:+918798478199">
+            <span class="material-symbols-outlined" style="font-size:0.95rem;" aria-hidden="true">phone</span>
+            <span>Call Naharlagun Hub</span>
+          </a>
+          <div class="office-links-inline">
+            <a href="https://maps.google.com/?q=Clock+Tower+Naharlagun+Arunachal+Pradesh" rel="noopener noreferrer" target="_blank">Directions</a>
+            <a class="whatsapp-text-link" href="https://wa.me/918798478199?text=Hello%20Naharlagun%20Office%2C%20I%20would%20like%20to%20consult%20a%20CA." rel="noopener noreferrer" target="_blank">WhatsApp →</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+
+    <!-- 10. Interactive Advisory Consultation Booking Hub -->
+    <!-- SECTION: INTERACTIVE CONSULTATION BOOKING HUB -->
+<section class="section section-surface" id="consultation" tabindex="-1">
+  <div class="container container-narrow">
+    <div class="section-head section-head--centered">
+      <div class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">calendar_today</span>
+        <span>Fiduciary Engagement</span>
+      </div>
+      <h2 class="section-title" id="consultationHeading">Schedule a Confidential Consultation</h2>
+      <p class="section-subtitle">
+        Select your advisory requirement. Our Chartered Accountants review every enquiry with strict professional confidentiality.
+      </p>
+    </div>
+
+    <div class="booking-card">
+      <form class="form-stack" id="consultationForm" aria-labelledby="consultationHeading">
+        <!-- Step 1: Practice Area -->
+        <fieldset class="practice-fieldset">
+          <legend class="practice-legend">1. Select Required Practice Area <span aria-hidden="true">*</span></legend>
+          <div class="practice-grid" id="practiceAreaOptions">
+            <label class="practice-option">
+              <input checked name="practice_area" type="radio" value="income_tax" required>
+              <span>Income Tax Advisory</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="gst">
+              <span>GST Filing &amp; Audit</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="accounting">
+              <span>Accounting &amp; MIS</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="audit">
+              <span>Audit &amp; Assurance</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="company_llp">
+              <span>Company / LLP Setup</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="advisory">
+              <span>Business Advisory</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Step 2: Office & Mode -->
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="consultOffice">2. Preferred Office Hub <span aria-hidden="true">*</span></label>
+            <select id="consultOffice" name="office" class="form-control" required aria-invalid="false">
+              <option value="guwahati">Guwahati Office (Assam)</option>
+              <option value="naharlagun">Naharlagun Office (Arunachal Pradesh)</option>
+              <option value="virtual">Virtual Video Conference (Pan-India)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="consultMode">Consultation Mode <span aria-hidden="true">*</span></label>
+            <select id="consultMode" name="mode" class="form-control" required aria-invalid="false">
+              <option value="in_person">In-Person at Office</option>
+              <option value="telephonic">Direct Phone Call</option>
+              <option value="video">Google Meet / Zoom Virtual</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 3: Contact Details -->
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="consultName">Full Name / Entity Name <span aria-hidden="true">*</span></label>
+            <span id="consultNameHint" class="field-hint">Individual name or registered business entity</span>
+            <input
+              id="consultName"
+              name="client_name"
+              type="text"
+              class="form-control"
+              placeholder="e.g. Rahul Sharma / ABC Traders"
+              required
+              minlength="2"
+              maxlength="100"
+              autocomplete="name"
+              enterkeyhint="next"
+              aria-describedby="consultNameHint"
+              aria-invalid="false"
+              data-error="consultNameError">
+            <span id="consultNameError" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter your full name or business entity (minimum 2 characters).
+            </span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="consultPhone">Contact Phone Number <span aria-hidden="true">*</span></label>
+            <span id="consultPhoneHint" class="field-hint">Mobile or landline with country/STD code</span>
+            <input
+              id="consultPhone"
+              name="client_phone"
+              type="tel"
+              inputmode="tel"
+              class="form-control tabular-nums"
+              placeholder="+91 98XXX XXXXX"
+              required
+              pattern="[+0-9\s\-()]{8,20}"
+              autocomplete="tel"
+              enterkeyhint="next"
+              aria-describedby="consultPhoneHint"
+              aria-invalid="false"
+              data-error="consultPhoneError">
+            <span id="consultPhoneError" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter a valid contact number (8 to 20 digits).
+            </span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="consultNotes">Brief Description of Requirement (Optional)</label>
+          <span id="consultNotesHint" class="field-hint">Assessment year, notice section, or entity type helps our partner prepare</span>
+          <textarea
+            id="consultNotes"
+            name="notes"
+            class="form-control"
+            rows="3"
+            maxlength="800"
+            enterkeyhint="done"
+            aria-describedby="consultNotesHint"
+            placeholder="e.g. FY 2025-26 statutory audit requirement, GST notice under section 73, or new LLP setup..."></textarea>
+        </div>
+
+        <div class="booking-submit-row">
+          <button class="btn btn-primary btn-lg" id="consultSubmitBtn" type="submit">
+            <span>Confirm Consultation Request</span>
+            <span class="material-symbols-outlined btn-arrow" style="font-size:1.1rem;" aria-hidden="true">arrow_forward</span>
+          </button>
+          <div class="ethics-note">
+            <span class="material-symbols-outlined" style="font-size:1.15rem;color:var(--status-ok-fg);" aria-hidden="true">security</span>
+            <span>Governed by ICAI Code of Ethics • 100% Confidential</span>
+          </div>
+        </div>
+      </form>
+
+      <!-- Confirmation View -->
+      <div class="booking-success" id="bookingSuccess" hidden>
+        <div class="success-icon-badge" aria-hidden="true">
+          <span class="material-symbols-outlined" style="font-size:2rem;">check_circle</span>
+        </div>
+        <h3 id="bookingSuccessHeading" tabindex="-1" style="font-family:var(--font-display);font-size:1.65rem;font-weight:700;">
+          Consultation Request Received
+        </h3>
+        <p style="font-size:0.9375rem;color:var(--text-muted);max-inline-size:32rem;">
+          Thank you. Our designated partner will review your enquiry and connect with you within standard chamber hours.
+        </p>
+
+        <div class="summary-box" id="bookingSummaryBox">
+          <div class="summary-header">
+            <span class="eyebrow" style="font-size:0.7rem;">Consultation Summary</span>
+            <span class="tabular-nums" id="summaryBookingId" style="font-weight:700;color:var(--status-ok-fg);">Ready for WhatsApp</span>
+          </div>
+          <div class="summary-grid">
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Client / Entity</span>
+              <strong id="summaryClientName"></strong>
+            </div>
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Phone Number</span>
+              <strong id="summaryClientPhone" class="tabular-nums"></strong>
+            </div>
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Practice Area</span>
+              <strong id="summaryPracticeArea"></strong>
+            </div>
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Hub &amp; Mode</span>
+              <strong id="summaryOfficeMode"></strong>
+            </div>
+          </div>
+          <div class="summary-notes" id="summaryNotesContainer" hidden>
+            <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Brief Requirement</span>
+            <span id="summaryNotes" style="font-style:italic;"></span>
+          </div>
+        </div>
+
+        <div class="booking-actions-row">
+          <a
+            class="btn btn-primary"
+            href="https://wa.me/918798478199?text=Hello%20D%20Bhattarai%20%26%20Co%2C%20I%20have%20submitted%20a%20consultation%20request."
+            id="consultationWhatsAppBtn"
+            rel="noopener noreferrer"
+            target="_blank">
+            <span class="material-symbols-outlined" style="font-size:1.1rem;" aria-hidden="true">chat</span>
+            <span>Chat on WhatsApp Now</span>
+          </a>
+          <button class="btn-link-muted" id="bookAnotherBtn" type="button">
+            Modify / Submit Another Request
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+    <!-- 11. Direct Urgent Inquiry Contact Strip -->
+    <!-- SECTION: DIRECT URGENT CONTACT STRIP -->
+<section class="section section-canvas" id="contact" tabindex="-1">
+  <div class="container">
+    <div class="contact-strip-card">
+      <div>
+        <h2 style="font-family:var(--font-display);font-size:clamp(1.35rem,1.1rem + 1vw,1.75rem);font-weight:700;">
+          Have an urgent tax notice or filing requirement?
+        </h2>
+        <p style="font-size:0.9rem;color:var(--text-muted);margin-block-start:0.25rem;">
+          Speak directly with a practicing Chartered Accountant during chamber hours.
+        </p>
+      </div>
+
+      <div class="contact-actions">
+        <a class="btn btn-secondary tabular-nums" href="tel:+918798478199">
+          <span class="material-symbols-outlined" style="font-size:1.1rem;color:var(--brand-gold-text);" aria-hidden="true">call</span>
+          <span>+91 87984 78199 (Guwahati)</span>
+        </a>
+        <a class="btn btn-secondary tabular-nums" href="tel:+918798478199">
+          <span class="material-symbols-outlined" style="font-size:1.1rem;color:var(--brand-gold-text);" aria-hidden="true">call</span>
+          <span>+91 87984 78199 (Naharlagun)</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+  </main>
+
+  <!-- 12. Institutional Regulatory Footer & Legal Dialog -->
+  <!-- INSTITUTIONAL REGULATORY FOOTER & LEGAL NOTICE DIALOG -->
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="brand-crest">
+          <picture>
+            <source type="image/webp" srcset="assets/ca-logo-256.webp 1x, assets/ca-logo.webp 2x">
+            <img alt="ICAI Chartered Accountants India Emblem" src="assets/ca-logo.png" width="256" height="190" loading="lazy" decoding="async">
+          </picture>
+        </div>
+        <div>
+          <div class="footer-brand-name">D Bhattarai &amp; Co</div>
+          <div class="footer-brand-tag">Chartered Accountants</div>
+        </div>
+      </div>
+      <p style="font-size:0.875rem;max-inline-size:32rem;">
+        Accounting, direct tax, GST, statutory audit, and business advisory support delivered with care and clarity.
+      </p>
+    </div>
+
+    <div class="footer-columns">
+      <div>
+        <h2 class="footer-col-title">Practice Areas</h2>
+        <ul class="footer-links">
+          <li><a href="#services" data-practice-select="income_tax">Income Tax Advisory</a></li>
+          <li><a href="#services" data-practice-select="gst">GST Audit &amp; Filing</a></li>
+          <li><a href="#services" data-practice-select="audit">Statutory Assurance</a></li>
+          <li><a href="#services" data-practice-select="company_llp">Company &amp; LLP Law</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer-col-title">Regional Hubs</h2>
+        <ul class="footer-links">
+          <li><a class="tabular-nums" href="tel:+918798478199">Guwahati: +91 87984 78199</a></li>
+          <li><a class="tabular-nums" href="tel:+918798478199">Naharlagun: +91 87984 78199</a></li>
+          <li><a href="mailto:d.bhattarai@mail.ca.in">d.bhattarai@mail.ca.in</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer-col-title">Resources</h2>
+        <ul class="footer-links">
+          <li><a href="#compliance">Compliance Calendar</a></li>
+          <li><a href="#about">Engagement Standards</a></li>
+          <li><a href="#consultation">Book a Consultation</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer-col-title">Governance</h2>
+        <ul class="footer-links">
+          <li><span>Governed by ICAI Code of Conduct</span></li>
+          <li><span>Peer-Reviewed Statutory Practice</span></li>
+          <li><button type="button" class="footer-link-btn" data-open-legal-dialog>ICAI Disclaimer &amp; Privacy</button></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p style="max-inline-size:56rem;">
+        © 2026 D Bhattarai &amp; Co, Chartered Accountants. Governed by the Institute of Chartered Accountants of India (ICAI) Code of Ethics. Information presented is for statutory awareness and does not constitute formal audit opinion or solicitation.
+      </p>
+      <div style="display:flex;align-items:center;gap:0.75rem;flex-shrink:0;">
+        <button type="button" class="footer-link-btn" style="color:var(--palette-gold-300);font-weight:600;" data-open-legal-dialog>Privacy &amp; Ethics</button>
+        <span aria-hidden="true">•</span>
+        <a style="color:var(--palette-gold-300);font-weight:600;text-decoration:none;" href="#consultation">Consultation</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<dialog class="legal-dialog" id="legalNoticeDialog" closedby="any" aria-labelledby="legalDialogTitle">
+  <div class="legal-dialog-head">
+    <h2 class="legal-dialog-title" id="legalDialogTitle">ICAI Ethics &amp; Client Confidentiality</h2>
+    <button type="button" class="drawer-close-btn" id="closeLegalDialogBtn" aria-label="Close legal disclaimer">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </div>
+  <div class="legal-dialog-body">
+    <p style="font-size:0.9rem;color:var(--text-secondary);">
+      In accordance with the guidelines of the Institute of Chartered Accountants of India (ICAI), this website provides general informational overview regarding D Bhattarai &amp; Co and statutory compliance calendars. Nothing herein constitutes advertisement, solicitation, or formal professional advice.
+    </p>
+    <p style="font-size:0.9rem;color:var(--text-secondary);">
+      <strong>Confidentiality &amp; Data Handling:</strong> Consultation requests submitted through this portal are used solely to schedule your advisory call or chamber appointment. Client financial records are protected under statutory professional privilege.
+    </p>
+    <form method="dialog" style="display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary btn-sm" value="close">Understood</button>
+    </form>
+  </div>
+</dialog>
+
+
+  <!-- 13. Floating WhatsApp Consultation Action Button -->
+  <!-- FLOATING WHATSAPP CONSULTATION BUTTON -->
+<aside aria-label="Quick communication" class="floating-wa-wrap">
+  <a
+    aria-label="Chat on WhatsApp for consultation"
+    class="floating-wa-btn"
+    href="https://wa.me/918798478199?text=Hello%20D%20Bhattarai%20%26%20Co%2C%20I%20would%20like%20to%20enquire%20about%20your%20Chartered%20Accountancy%20services."
+    rel="noopener noreferrer"
+    target="_blank">
+    <span class="material-symbols-outlined" style="font-size:1.25rem;font-variation-settings:'FILL' 1;" aria-hidden="true">chat</span>
+    <span class="floating-wa-text">WhatsApp Consultation</span>
+  </a>
+</aside>
+
+
+  <!-- 14. Modular Interactive Script Controllers -->
+  <!-- Deferred Modular JavaScript Controllers -->
+<script defer src="js/drawer.js"></script>
+<script defer src="js/compliance.js"></script>
+<script defer src="js/consultation.js"></script>
+<script defer src="js/app.js"></script>
+
+</body>
+</html>

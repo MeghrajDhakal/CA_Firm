@@ -1,0 +1,178 @@
+<!-- SECTION: INTERACTIVE STATUTORY COMPLIANCE RADAR & CALENDAR -->
+<section class="section section-subtle" id="compliance" tabindex="-1">
+  <div class="container">
+    <!-- Section Header & Real-Time Clock Controls -->
+    <div class="section-head section-head--split">
+      <div>
+        <div class="eyebrow">
+          <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">event_note</span>
+          <span>Tax &amp; Regulatory Radar</span>
+        </div>
+        <h2 class="section-title">Upcoming Compliance Deadlines</h2>
+        <p class="section-subtitle">Keep your corporate and individual filings clear of statutory interest and late fees.</p>
+      </div>
+
+      <div class="compliance-toolbar">
+        <div class="clock-capsule">
+          <span class="live-dot live-dot--pulse" style="color:var(--status-ok-fg);" aria-hidden="true"></span>
+          <span class="clock-text" id="realtimeLiveClock">Syncing IST clock...</span>
+          <span class="clock-tag">Live IST</span>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          id="toggleCalendarBtn"
+          aria-expanded="true"
+          aria-controls="realtimeCalendarContainer">
+          <span class="material-symbols-outlined" style="font-size:1.05rem;color:var(--brand-gold-text);" aria-hidden="true">calendar_month</span>
+          <span id="calendarToggleText">Hide Calendar</span>
+          <span class="material-symbols-outlined" id="calendarToggleIcon" style="font-size:1.05rem;" aria-hidden="true">expand_less</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Interactive Monthly Calendar & Urgency Radar Panel -->
+    <div class="radar-panel" id="realtimeCalendarContainer">
+      <div class="radar-grid">
+        <!-- Left: Monthly Grid -->
+        <div>
+          <div class="cal-header">
+            <div class="cal-title-group">
+              <div class="icon-box" style="margin-block-end:0;inline-size:2.35rem;block-size:2.35rem;" aria-hidden="true">
+                <span class="material-symbols-outlined" style="font-size:1.2rem;">calendar_today</span>
+              </div>
+              <div>
+                <h3 class="cal-title" id="calendarMonthYearTitle">Loading Month...</h3>
+                <div class="cal-subtitle" id="calendarViewingSubtitle">Synchronized Real-Time Statutory Due Dates</div>
+              </div>
+            </div>
+
+            <div class="cal-nav-group">
+              <button type="button" class="cal-nav-btn" id="calPrevBtn" aria-label="Previous month">
+                <span class="material-symbols-outlined" style="font-size:1.1rem;" aria-hidden="true">chevron_left</span>
+              </button>
+              <button type="button" class="cal-nav-btn" id="calTodayBtn">Today</button>
+              <button type="button" class="cal-nav-btn" id="calNextBtn" aria-label="Next month">
+                <span class="material-symbols-outlined" style="font-size:1.1rem;" aria-hidden="true">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>Mon</span>
+            <span>Tue</span>
+            <span>Wed</span>
+            <span>Thu</span>
+            <span>Fri</span>
+            <span>Sat</span>
+            <span class="cal-sun">Sun</span>
+          </div>
+
+          <div class="cal-days" id="calendarDaysGrid" role="group" aria-label="Monthly compliance calendar days"></div>
+
+          <div class="cal-legend">
+            <div class="cal-legend-items">
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--gstr3b" aria-hidden="true"></span> 20th GSTR-3B</span>
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--tds" aria-hidden="true"></span> 7th TDS Deposit</span>
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--advtax" aria-hidden="true"></span> 15th Adv. Tax / PF</span>
+              <span class="cal-legend-item"><span class="cal-dot cal-dot--mca" aria-hidden="true"></span> 30/31st MCA / ITR</span>
+            </div>
+            <span style="color:var(--brand-gold-text);font-weight:600;">Select any date to inspect filing urgency</span>
+          </div>
+        </div>
+
+        <!-- Right: Regulatory Urgency Dashboard -->
+        <aside class="radar-dashboard" aria-label="Regulatory urgency summary">
+          <div>
+            <div class="radar-dash-head">
+              <span class="eyebrow">
+                <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">radar</span>
+                <span>Regulatory Urgency Radar</span>
+              </span>
+              <span class="quarter-badge" id="radarQuarterBadge">FY 2026-27</span>
+            </div>
+            <h3 id="radarSelectedDateLabel" style="font-size:1rem;font-weight:700;margin-block-start:0.5rem;">Viewing: Today</h3>
+            <p style="font-size:0.8125rem;color:var(--text-muted);margin-block-start:0.25rem;">
+              Urgency parameters update dynamically from the active calendar reference date.
+            </p>
+          </div>
+
+          <div class="radar-meters">
+            <div class="meter-row">
+              <div class="meter-labels">
+                <label class="meter-label-urgent" for="radarCriticalProgress">Critical Filings (≤ 7 Days)</label>
+                <strong class="tabular-nums" id="radarCriticalCount">0 Pending</strong>
+              </div>
+              <progress class="meter-progress meter-progress--urgent" id="radarCriticalProgress" max="100" value="25"></progress>
+            </div>
+
+            <div class="meter-row">
+              <div class="meter-labels">
+                <label class="meter-label-warn" for="radarUpcomingProgress">Upcoming Filings (8–15 Days)</label>
+                <strong class="tabular-nums" id="radarUpcomingCount">0 Approaching</strong>
+              </div>
+              <progress class="meter-progress meter-progress--warn" id="radarUpcomingProgress" max="100" value="25"></progress>
+            </div>
+
+            <div class="meter-row">
+              <div class="meter-labels">
+                <label class="meter-label-ok" for="radarOpenProgress">Open Window (&gt; 15 Days)</label>
+                <strong class="tabular-nums" id="radarOpenCount">0 Open</strong>
+              </div>
+              <progress class="meter-progress meter-progress--ok" id="radarOpenProgress" max="100" value="50"></progress>
+            </div>
+          </div>
+
+          <div class="next-deadline-card">
+            <div class="next-deadline-left">
+              <div class="next-deadline-icon" aria-hidden="true">
+                <span class="material-symbols-outlined">priority_high</span>
+              </div>
+              <div>
+                <div style="font-size:0.65rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);">Next Statutory Deadline</div>
+                <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);" id="radarNextDeadlineTitle">Loading...</div>
+                <div class="tabular-nums" style="font-size:0.75rem;font-weight:700;color:var(--status-urgent-fg);" id="radarNextDeadlineTime">Calculating...</div>
+              </div>
+            </div>
+            <a class="btn btn-primary btn-sm" href="#consultation" id="radarNextActionBtn" data-practice-select="income_tax">
+              File Now →
+            </a>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Reactive Filter Controls -->
+    <div class="filter-bar">
+      <div class="filter-pills" id="deadlineFilters" role="group" aria-label="Filter deadlines by urgency">
+        <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">
+          <span>All Deadlines</span>
+          <span class="tabular-nums" id="filterCountAll">(4)</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="critical" aria-pressed="false">
+          <span class="material-symbols-outlined" style="font-size:0.95rem;color:var(--status-urgent-fg);" aria-hidden="true">error</span>
+          <span>Critical</span>
+          <span class="tabular-nums" id="filterCountCritical">(0)</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="upcoming" aria-pressed="false">
+          <span class="material-symbols-outlined" style="font-size:0.95rem;color:var(--status-warn-fg);" aria-hidden="true">schedule</span>
+          <span>Upcoming</span>
+          <span class="tabular-nums" id="filterCountUpcoming">(0)</span>
+        </button>
+        <button type="button" class="filter-pill" data-filter="open" aria-pressed="false">
+          <span class="material-symbols-outlined" style="font-size:0.95rem;color:var(--status-ok-fg);" aria-hidden="true">check_circle</span>
+          <span>Open Window</span>
+          <span class="tabular-nums" id="filterCountOpen">(0)</span>
+        </button>
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:0.35rem;">
+        <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">speed</span>
+        <span>Urgency calculated live from remaining days</span>
+      </div>
+    </div>
+
+    <!-- Dynamic Deadlines Grid -->
+    <div class="deadlines-grid" id="deadlinesGrid"></div>
+  </div>
+</section>

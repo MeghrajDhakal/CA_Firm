@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="consultation">
+<!-- SECTION: INTERACTIVE CONSULTATION BOOKING HUB -->
+<section class="section section-surface" id="consultation" tabindex="-1">
+  <div class="container container-narrow">
+    <div class="section-head section-head--centered">
+      <div class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:1rem;" aria-hidden="true">calendar_today</span>
+        <span>Fiduciary Engagement</span>
+      </div>
+      <h2 class="section-title" id="consultationHeading">Schedule a Confidential Consultation</h2>
+      <p class="section-subtitle">
+        Select your advisory requirement. Our Chartered Accountants review every enquiry with strict professional confidentiality.
+      </p>
+    </div>
+
+    <div class="booking-card">
+      <form class="form-stack" id="consultationForm" aria-labelledby="consultationHeading">
+        <!-- Step 1: Practice Area -->
+        <fieldset class="practice-fieldset">
+          <legend class="practice-legend">1. Select Required Practice Area <span aria-hidden="true">*</span></legend>
+          <div class="practice-grid" id="practiceAreaOptions">
+            <label class="practice-option">
+              <input checked name="practice_area" type="radio" value="income_tax" required>
+              <span>Income Tax Advisory</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="gst">
+              <span>GST Filing &amp; Audit</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="accounting">
+              <span>Accounting &amp; MIS</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="audit">
+              <span>Audit &amp; Assurance</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="company_llp">
+              <span>Company / LLP Setup</span>
+            </label>
+            <label class="practice-option">
+              <input name="practice_area" type="radio" value="advisory">
+              <span>Business Advisory</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Step 2: Office & Mode -->
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="consultOffice">2. Preferred Office Hub <span aria-hidden="true">*</span></label>
+            <select id="consultOffice" name="office" class="form-control" required aria-invalid="false">
+              <option value="guwahati">Guwahati Office (Assam)</option>
+              <option value="naharlagun">Naharlagun Office (Arunachal Pradesh)</option>
+              <option value="virtual">Virtual Video Conference (Pan-India)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="consultMode">Consultation Mode <span aria-hidden="true">*</span></label>
+            <select id="consultMode" name="mode" class="form-control" required aria-invalid="false">
+              <option value="in_person">In-Person at Office</option>
+              <option value="telephonic">Direct Phone Call</option>
+              <option value="video">Google Meet / Zoom Virtual</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 3: Contact Details -->
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="consultName">Full Name / Entity Name <span aria-hidden="true">*</span></label>
+            <span id="consultNameHint" class="field-hint">Individual name or registered business entity</span>
+            <input
+              id="consultName"
+              name="client_name"
+              type="text"
+              class="form-control"
+              placeholder="e.g. Rahul Sharma / ABC Traders"
+              required
+              minlength="2"
+              maxlength="100"
+              autocomplete="name"
+              enterkeyhint="next"
+              aria-describedby="consultNameHint"
+              aria-invalid="false"
+              data-error="consultNameError">
+            <span id="consultNameError" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter your full name or business entity (minimum 2 characters).
+            </span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="consultPhone">Contact Phone Number <span aria-hidden="true">*</span></label>
+            <span id="consultPhoneHint" class="field-hint">Mobile or landline with country/STD code</span>
+            <input
+              id="consultPhone"
+              name="client_phone"
+              type="tel"
+              inputmode="tel"
+              class="form-control tabular-nums"
+              placeholder="+91 98XXX XXXXX"
+              required
+              pattern="[+0-9\s\-()]{8,20}"
+              autocomplete="tel"
+              enterkeyhint="next"
+              aria-describedby="consultPhoneHint"
+              aria-invalid="false"
+              data-error="consultPhoneError">
+            <span id="consultPhoneError" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter a valid contact number (8 to 20 digits).
+            </span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="consultNotes">Brief Description of Requirement (Optional)</label>
+          <span id="consultNotesHint" class="field-hint">Assessment year, notice section, or entity type helps our partner prepare</span>
+          <textarea
+            id="consultNotes"
+            name="notes"
+            class="form-control"
+            rows="3"
+            maxlength="800"
+            enterkeyhint="done"
+            aria-describedby="consultNotesHint"
+            placeholder="e.g. FY 2025-26 statutory audit requirement, GST notice under section 73, or new LLP setup..."></textarea>
+        </div>
+
+        <div class="booking-submit-row">
+          <button class="btn btn-primary btn-lg" id="consultSubmitBtn" type="submit">
+            <span>Confirm Consultation Request</span>
+            <span class="material-symbols-outlined btn-arrow" style="font-size:1.1rem;" aria-hidden="true">arrow_forward</span>
+          </button>
+          <div class="ethics-note">
+            <span class="material-symbols-outlined" style="font-size:1.15rem;color:var(--status-ok-fg);" aria-hidden="true">security</span>
+            <span>Governed by ICAI Code of Ethics • 100% Confidential</span>
+          </div>
+        </div>
+      </form>
+
+      <!-- Confirmation View -->
+      <div class="booking-success" id="bookingSuccess" hidden>
+        <div class="success-icon-badge" aria-hidden="true">
+          <span class="material-symbols-outlined" style="font-size:2rem;">check_circle</span>
+        </div>
+        <h3 id="bookingSuccessHeading" tabindex="-1" style="font-family:var(--font-display);font-size:1.65rem;font-weight:700;">
+          Consultation Request Received
+        </h3>
+        <p style="font-size:0.9375rem;color:var(--text-muted);max-inline-size:32rem;">
+          Thank you. Our designated partner will review your enquiry and connect with you within standard chamber hours.
+        </p>
+
+        <div class="summary-box" id="bookingSummaryBox">
+          <div class="summary-header">
+            <span class="eyebrow" style="font-size:0.7rem;">Consultation Summary</span>
+            <span class="tabular-nums" id="summaryBookingId" style="font-weight:700;color:var(--status-ok-fg);">Ready for WhatsApp</span>
+          </div>
+          <div class="summary-grid">
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Client / Entity</span>
+              <strong id="summaryClientName"></strong>
+            </div>
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Phone Number</span>
+              <strong id="summaryClientPhone" class="tabular-nums"></strong>
+            </div>
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Practice Area</span>
+              <strong id="summaryPracticeArea"></strong>
+            </div>
+            <div>
+              <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Hub &amp; Mode</span>
+              <strong id="summaryOfficeMode"></strong>
+            </div>
+          </div>
+          <div class="summary-notes" id="summaryNotesContainer" hidden>
+            <span style="display:block;font-size:0.7rem;color:var(--text-muted);">Brief Requirement</span>
+            <span id="summaryNotes" style="font-style:italic;"></span>
+          </div>
+        </div>
+
+        <div class="booking-actions-row">
+          <a
+            class="btn btn-primary"
+            href="https://wa.me/918798478199?text=Hello%20D%20Bhattarai%20%26%20Co%2C%20I%20have%20submitted%20a%20consultation%20request."
+            id="consultationWhatsAppBtn"
+            rel="noopener noreferrer"
+            target="_blank">
+            <span class="material-symbols-outlined" style="font-size:1.1rem;" aria-hidden="true">chat</span>
+            <span>Chat on WhatsApp Now</span>
+          </a>
+          <button class="btn-link-muted" id="bookAnotherBtn" type="button">
+            Modify / Submit Another Request
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!-- STATE-AWARE STICKY HEADER & SCROLLSPY NAVIGATION -->
+<div class="site-header-wrap" id="siteHeaderWrap">
+  <header class="site-header">
+    <div class="container header-inner">
+      <!-- Left: Drawer Trigger + ICAI Emblem & Firm Identity -->
+      <div class="header-brand-cluster">
+        <button
+          type="button"
+          class="menu-trigger-btn"
+          id="openSlideMenuBtn"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="executiveSlideDrawer">
+          <span class="material-symbols-outlined" style="font-size:1.25rem;" aria-hidden="true">menu</span>
+          <span>Menu</span>
+        </button>
+
+        <a class="brand-link" href="#main-content">
+          <span class="brand-crest">
+            <picture>
+              <source type="image/webp" srcset="assets/ca-logo-256.webp 1x, assets/ca-logo.webp 2x">
+              <img alt="ICAI Chartered Accountants India Emblem" src="assets/ca-logo.png" width="256" height="190" decoding="async">
+            </picture>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">D Bhattarai &amp; Co</span>
+            <span class="brand-tag">Chartered Accountants</span>
+          </span>
+        </a>
+      </div>
+
+      <!-- Center: Scrollspy Primary Navigation -->
+      <nav class="header-nav" aria-label="Primary">
+        <a href="#compliance">Compliance</a>
+        <a href="#services">Services</a>
+        <a href="#about">About</a>
+        <a href="#offices">Offices</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <!-- Right: Direct Telephone & Primary Consultation CTA -->
+      <div class="header-actions">
+        <a class="header-phone tabular-nums" href="tel:+918798478199">
+          <span class="material-symbols-outlined" style="font-size:1.1rem;color:var(--brand-gold-text);" aria-hidden="true">phone</span>
+          <span>+91 87984 78199</span>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#consultation">
+          <span>Book a Consultation</span>
+          <span class="material-symbols-outlined btn-arrow" style="font-size:1rem;" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+    </div>
+  </header>
+</div>

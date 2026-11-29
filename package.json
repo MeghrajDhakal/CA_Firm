@@ -1,0 +1,27 @@
+{
+  "name": "d-bhattarai-co-website",
+  "version": "2.0.0",
+  "description": "Modular web platform & microservices architecture for D Bhattarai & Co | Chartered Accountants",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node scripts/build.js",
+    "test": "node -e \"console.log('Validating structure...'); require('./server.js'); console.log('Passed!'); process.exit(0);\""
+  },
+  "keywords": [
+    "chartered-accountants",
+    "modular-templates",
+    "microservices",
+    "express",
+    "ejs",
+    "compliance-radar"
+  ],
+  "author": "D Bhattarai & Co",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2"
+  }
+}

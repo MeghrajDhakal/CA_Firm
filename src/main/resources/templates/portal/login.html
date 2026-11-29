@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Portal Sign In | D Bhattarai &amp; Co</title>
+  <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+  <main class="section section-surface">
+    <div class="container container-narrow">
+      <div class="section-head section-head--centered">
+        <div class="eyebrow">
+          <span>Internal Practice Portal</span>
+        </div>
+        <h1 class="section-title">D Bhattarai &amp; Co — Staff Sign In</h1>
+        <p class="section-subtitle">
+          Authorized firm personnel only. Sign in with your assigned portal credentials.
+        </p>
+      </div>
+
+      <div class="booking-card">
+        <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
+          <span>Invalid username or password. Please try again.</span>
+        </div>
+        <div th:if="${param.logout}" class="status-pill status-pill--open" role="status">
+          <span>You have been signed out cleanly.</span>
+        </div>
+
+        <form th:action="@{/portal/login}" method="post" class="form-stack" id="portalLoginForm">
+          <div class="field">
+            <label class="field-label" for="username">Username</label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              class="form-control"
+              required
+              autocomplete="username"
+              autofocus>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              class="form-control"
+              required
+              autocomplete="current-password">
+          </div>
+
+          <div class="booking-submit-row">
+            <button type="submit" class="btn btn-primary" id="portalLoginSubmitBtn">
+              <span>Sign In</span>
+            </button>
+            <a class="btn btn-secondary btn-sm" th:href="@{/}">Return to Public Website</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

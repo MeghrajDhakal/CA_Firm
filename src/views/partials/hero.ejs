@@ -1,0 +1,163 @@
+<!-- HERO SECTION: Executive Split Layout -->
+<section class="hero-section">
+  <div class="container hero-grid">
+    <!-- Left Column: Brand Proposition -->
+    <div class="hero-copy">
+      <div class="eyebrow">
+        <span class="eyebrow-rule" aria-hidden="true"></span>
+        <span>Your Partner in Growth</span>
+      </div>
+
+      <h1 class="hero-title">
+        Expert accounting.<br>
+        Strategic advice.<br>
+        <span class="hero-title-accent">A more secure tomorrow.</span>
+      </h1>
+
+      <p class="hero-lead">
+        D Bhattarai &amp; Co provides reliable and practical solutions in Income Tax, GST, Audit, Assurance, and Business Advisory—so you can focus on building your enterprise with confidence.
+      </p>
+
+      <div class="hero-cta-row">
+        <a class="btn btn-primary btn-lg" href="#consultation">
+          <span>Book a Consultation</span>
+          <span class="material-symbols-outlined btn-arrow" style="font-size:1.1rem;" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a class="btn btn-secondary btn-lg" href="#services">
+          <span>Our Services</span>
+        </a>
+      </div>
+
+      <ul class="hero-trust-list">
+        <li class="hero-trust-item">
+          <span class="material-symbols-outlined hero-trust-icon" aria-hidden="true">verified_user</span>
+          <div>
+            <div class="hero-trust-title">ICAI Regulated</div>
+            <div class="hero-trust-sub">Statutory Standards</div>
+          </div>
+        </li>
+        <li class="hero-trust-item">
+          <span class="material-symbols-outlined hero-trust-icon" aria-hidden="true">lock</span>
+          <div>
+            <div class="hero-trust-title">100% Confidential</div>
+            <div class="hero-trust-sub">Fiduciary Privacy</div>
+          </div>
+        </li>
+        <li class="hero-trust-item">
+          <span class="material-symbols-outlined hero-trust-icon" aria-hidden="true">bolt</span>
+          <div>
+            <div class="hero-trust-title">Rapid Response</div>
+            <div class="hero-trust-sub">Direct Partner Access</div>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Right Column: Senior Partner Portrait & Instant Callback Card -->
+    <div>
+      <div class="hero-card">
+        <div class="hero-portrait-wrap">
+          <picture>
+            <source type="image/webp" srcset="assets/ca-partner-640.webp 640w, assets/ca-partner.webp 1024w" sizes="(max-width: 1023px) 100vw, 42vw">
+            <img
+              alt="D. Bhattarai, FCA - Senior Chartered Accountant at executive desk"
+              src="assets/ca-partner.jpg"
+              width="1024"
+              height="682"
+              fetchpriority="high"
+              decoding="async">
+          </picture>
+          <div class="hero-portrait-scrim" aria-hidden="true"></div>
+          <div class="hero-portrait-badge">
+            <div class="hero-portrait-name">
+              <span>D. Bhattarai, FCA</span>
+              <span class="founder-pill">Founder</span>
+            </div>
+            <div class="hero-portrait-role">Fellow Chartered Accountant • Managing Partner</div>
+          </div>
+        </div>
+
+        <div class="hero-callback-box">
+          <div class="hero-callback-top">
+            <span class="eyebrow" id="heroCallbackHeading">Instant Assistance</span>
+            <span class="live-pill">
+              <span class="live-dot live-dot--pulse" aria-hidden="true"></span>
+              <span>Available Today</span>
+            </span>
+          </div>
+
+          <form class="form-stack" id="heroQuickCallbackForm" aria-labelledby="heroCallbackHeading" style="gap:0.75rem;">
+            <div class="hero-callback-grid">
+              <div class="field">
+                <label class="visually-hidden" for="heroCallbackName">Your Name</label>
+                <input
+                  id="heroCallbackName"
+                  name="name"
+                  type="text"
+                  class="form-control form-control--compact"
+                  placeholder="Your Name"
+                  required
+                  minlength="2"
+                  maxlength="80"
+                  autocomplete="name"
+                  enterkeyhint="next"
+                  aria-invalid="false"
+                  data-error="heroCallbackNameError">
+                <span id="heroCallbackNameError" class="error-msg">
+                  <span role="img" aria-label="Error">!</span> Enter your name.
+                </span>
+              </div>
+
+              <div class="field">
+                <label class="visually-hidden" for="heroCallbackPhone">Mobile Number</label>
+                <input
+                  id="heroCallbackPhone"
+                  name="phone"
+                  type="tel"
+                  inputmode="tel"
+                  class="form-control form-control--compact tabular-nums"
+                  placeholder="Mobile Number"
+                  required
+                  pattern="[+0-9\s\-()]{8,20}"
+                  autocomplete="tel"
+                  enterkeyhint="next"
+                  aria-invalid="false"
+                  data-error="heroCallbackPhoneError">
+                <span id="heroCallbackPhoneError" class="error-msg">
+                  <span role="img" aria-label="Error">!</span> Enter a valid phone number.
+                </span>
+              </div>
+            </div>
+
+            <div class="hero-callback-submit-row">
+              <div class="field">
+                <label class="visually-hidden" for="heroCallbackTopic">Advisory Topic</label>
+                <select id="heroCallbackTopic" name="topic" class="form-control form-control--compact">
+                  <option value="Income Tax">Need help with Income Tax</option>
+                  <option value="GST">GST Filing or Notice</option>
+                  <option value="Company / LLP">Company / LLP Setup</option>
+                  <option value="Statutory Audit">Statutory Audit Inquiry</option>
+                </select>
+              </div>
+              <button class="btn btn-primary btn-sm" id="heroCallbackSubmitBtn" type="submit">
+                Request Call
+              </button>
+            </div>
+            <div id="heroCallbackStatus" role="status" aria-live="polite" style="font-size:0.78rem;color:var(--status-ok-fg);font-weight:600;" hidden></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="hero-hub-strip">
+        <span>
+          <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">location_on</span>
+          Guwahati Head Office
+        </span>
+        <span>
+          <span class="material-symbols-outlined" style="font-size:1rem;color:var(--brand-gold-text);" aria-hidden="true">location_on</span>
+          Naharlagun Branch
+        </span>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,58 @@
+package com.dbhattarai.firm.billing;
+
+import com.dbhattarai.firm.portal.ResourceNotFoundException;
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+/**
+ * Scoped exception handler for {@link InvoiceController}, preserving Spring Security's {@code 401}/{@code 403} handling.
+ */
+@RestControllerAdvice(assignableTypes = InvoiceController.class)
+public class BillingExceptionHandler {
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException ex) {
+        return errorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        FieldError fieldError = ex.getBindingResult().getFieldError();
+        String message = fieldError != null && fieldError.getDefaultMessage() != null
+            ? fieldError.getDefaultMessage()
+            : "Validation failed";
+        return errorResponse(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler({
+        IllegalArgumentException.class,
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class,
+        DataIntegrityViolationException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleBadRequest(Exception ex) {
+        String message = ex instanceof HttpMessageNotReadableException
+            ? "Malformed or unreadable JSON request body"
+            : ex instanceof MethodArgumentTypeMismatchException
+                ? "Invalid path or query parameter"
+                : ex instanceof DataIntegrityViolationException
+                    ? "Data integrity constraint violated"
+                    : ex.getMessage();
+        return errorResponse(HttpStatus.BAD_REQUEST, message != null ? message : "Bad request");
+    }
+
+    private static ResponseEntity<Map<String, Object>> errorResponse(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(Map.of(
+            "success", false,
+            "error", message
+        ));
+    }
+}

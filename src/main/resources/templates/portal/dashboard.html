@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Portal | D Bhattarai &amp; Co</title>
+  <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+  <main class="section section-surface">
+    <div class="container container-narrow">
+      <div class="section-head section-head--split">
+        <div>
+          <div class="eyebrow">
+            <span>Internal Operations Portal</span>
+          </div>
+          <h1 class="section-title">Practice Workspace</h1>
+          <p class="section-subtitle">
+            Signed in as <strong id="portalCurrentUser" sec:authentication="name">staff</strong>
+            (<span id="portalCurrentRoles" sec:authentication="authorities">ROLE_USER</span>)
+          </p>
+        </div>
+        <div>
+          <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-secondary btn-sm" id="portalLogoutBtn">Sign Out</button>
+          </form>
+        </div>
+      </div>
+
+      <section class="booking-card" aria-labelledby="portalTasksHeading">
+        <h2 class="service-title" id="portalTasksHeading">Task &amp; Engagement Queue</h2>
+        <p class="service-desc">
+          Access your assigned compliance deliverables and update work status.
+        </p>
+        <div class="booking-actions-row">
+          <a class="btn btn-primary btn-sm" th:href="@{/api/portal/tasks}">Assigned Tasks API</a>
+          <a class="btn btn-secondary btn-sm" th:href="@{/}">Public Firm Website</a>
+        </div>
+      </section>
+
+      <section class="booking-card" sec:authorize="hasRole('ADMIN')" aria-labelledby="portalAdminHeading" id="portalAdminSection">
+        <h2 class="service-title" id="portalAdminHeading">Partner Administration &amp; Billing</h2>
+        <p class="service-desc">
+          Manage client records, consultation inquiries, invoicing, and statutory exports.
+        </p>
+        <div class="booking-actions-row">
+          <a class="btn btn-primary btn-sm" th:href="@{/api/billing/invoices}">Invoices API</a>
+          <a class="btn btn-secondary btn-sm" th:href="@{/api/billing/invoices/export-csv}">Export Invoices CSV</a>
+          <a class="btn btn-secondary btn-sm" th:href="@{/api/portal/clients}">Clients API</a>
+          <a class="btn btn-secondary btn-sm" th:href="@{/api/consultations/inquiries}">Consultation Inquiries API</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

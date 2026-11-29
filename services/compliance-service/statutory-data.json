@@ -1,0 +1,66 @@
+{
+  "items": [
+    {
+      "id": "gstr-3b",
+      "dueDay": 20,
+      "frequency": "monthly",
+      "fixedTitle": "GSTR-3B Monthly Return",
+      "displayDate": "20th Every Month",
+      "desc": "Summary return of outward supplies & input tax credit (ITC) for regular taxpayers.",
+      "penalty": "Penalty: ₹50/day",
+      "actionText": "File Now",
+      "practiceArea": "gst",
+      "icon": "receipt_long"
+    },
+    {
+      "id": "advance-tax",
+      "tranches": [
+        { "month": 5, "day": 15, "name": "1st Tranche (15%)" },
+        { "month": 8, "day": 15, "name": "2nd Tranche (45%)" },
+        { "month": 11, "day": 15, "name": "3rd Tranche (75%)" },
+        { "month": 2, "day": 15, "name": "4th Tranche (100%)" }
+      ],
+      "frequency": "quarterly",
+      "fixedTitle": "Advance Tax (Tranche)",
+      "displayDate": "15th March / Dec / Sep / Jun",
+      "desc": "100% of assessed tax liability for companies and individuals with tax > ₹10,000.",
+      "penalty": "Sec 234B/C Interest",
+      "actionText": "Calculate Tax",
+      "practiceArea": "income_tax",
+      "icon": "payments"
+    },
+    {
+      "id": "tds-challan",
+      "dueDay": 7,
+      "frequency": "monthly",
+      "fixedTitle": "TDS / TCS Challan Deposit",
+      "displayDate": "7th Every Month",
+      "desc": "Deposit of tax deducted at source for salaries, contractor payments & rent.",
+      "penalty": "Challan 281",
+      "actionText": "Advisory",
+      "practiceArea": "income_tax",
+      "icon": "account_balance"
+    },
+    {
+      "id": "mca-filing",
+      "dueDay": 31,
+      "dueMonth": 9,
+      "frequency": "annual",
+      "fixedTitle": "MCA V3 Portal (AOC-4 / MGT-7)",
+      "displayDate": "MCA V3 Portal",
+      "desc": "Annual financial statement and solvency returns for companies & LLPs in India.",
+      "penalty": "Dir-3 KYC Active",
+      "actionText": "Assist Me",
+      "practiceArea": "company_llp",
+      "icon": "domain"
+    }
+  ],
+  "statutoryMarkers": {
+    "TDS": { "day": 7, "color": "bg-deadline-urgent", "label": "TDS / TCS Due" },
+    "GSTR1": { "day": 11, "color": "bg-deadline-warning", "label": "GSTR-1 Outward Supplies" },
+    "ADV_TAX": { "day": 15, "months": [2, 5, 8, 11], "color": "bg-deadline-urgent", "label": "Advance Tax Installment" },
+    "PF_ESI": { "day": 15, "color": "bg-deadline-warning", "label": "EPF & ESI Monthly Deposit" },
+    "GSTR3B": { "day": 20, "color": "bg-deadline-urgent", "label": "GSTR-3B Summary Return" },
+    "MCA": { "days": [30, 31], "color": "bg-compliance-green", "label": "ROC Annual Governance Due" }
+  }
+}

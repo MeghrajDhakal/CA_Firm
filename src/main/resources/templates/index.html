@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <th:block th:replace="~{fragments/head :: head}"></th:block>
+</head>
+<body>
+  <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- 1. Top-Layer Swipeable Executive Navigation Drawer -->
+  <th:block th:replace="~{fragments/drawer :: drawer}"></th:block>
+
+  <!-- 2. Statutory Due Date Marquee Alert Ticker -->
+  <th:block th:replace="~{fragments/ticker :: ticker}"></th:block>
+
+  <!-- 3. State-Aware Sticky Header & Scrollspy Navigation -->
+  <th:block th:replace="~{fragments/header :: header}"></th:block>
+
+  <!-- Main Content Flow -->
+  <main id="main-content" tabindex="-1">
+    <!-- 4. Hero Proposition & Priority Callback Lead Form -->
+    <th:block th:replace="~{fragments/hero :: hero}"></th:block>
+
+    <!-- 5. Four Institutional Pillars & Credentials -->
+    <th:block th:replace="~{fragments/trust :: trust}"></th:block>
+
+    <!-- 6. Realtime Statutory Compliance Radar & Calendar Engine -->
+    <th:block th:replace="~{fragments/compliance :: compliance}"></th:block>
+
+    <!-- 7. Comprehensive Practice Areas & Services Grid -->
+    <th:block th:replace="~{fragments/services :: services}"></th:block>
+
+    <!-- 8. Leadership Ethos & Engagement Standards -->
+    <th:block th:replace="~{fragments/about :: about}"></th:block>
+
+    <!-- 9. Regional Office Chambers (Guwahati & Naharlagun) -->
+    <th:block th:replace="~{fragments/offices :: offices}"></th:block>
+
+    <!-- 10. Interactive Advisory Consultation Booking Hub -->
+    <th:block th:replace="~{fragments/consultation :: consultation}"></th:block>
+
+    <!-- 11. Direct Urgent Inquiry Contact Strip -->
+    <th:block th:replace="~{fragments/contact :: contact}"></th:block>
+  </main>
+
+  <!-- 12. Institutional Regulatory Footer & Legal Dialog -->
+  <th:block th:replace="~{fragments/footer :: footer}"></th:block>
+
+  <!-- 13. Floating WhatsApp Consultation Action Button -->
+  <th:block th:replace="~{fragments/floating :: floating}"></th:block>
+
+  <!-- 14. Modular Interactive Script Controllers -->
+  <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>
