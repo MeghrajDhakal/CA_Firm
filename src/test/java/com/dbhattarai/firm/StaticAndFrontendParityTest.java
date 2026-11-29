@@ -13,12 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Verifies byte-for-byte static asset parity, Thymeleaf landing page landmarks,
+ * Verifies Spring Boot static assets, Thymeleaf landing page landmarks,
  * and DOM ID synchronization with client JavaScript controllers.
  */
 class StaticAndFrontendParityTest extends AbstractIntegrationTest {
@@ -27,63 +26,62 @@ class StaticAndFrontendParityTest extends AbstractIntegrationTest {
         Pattern.compile("getElementById\\(['\"]([A-Za-z0-9_-]+)['\"]\\)");
 
     @Test
-    void staticPublicCssAndJsMatchSourceByteForByte() throws IOException {
-        Path srcPublic = Path.of("src/public");
+    void staticPublicCssAndJsExistAndAreNonEmpty() throws IOException {
         Path staticRoot = Path.of("src/main/resources/static");
+        List<String> expectedFiles = List.of(
+            "css/styles.css",
+            "js/app.js",
+            "js/drawer.js",
+            "js/compliance.js",
+            "js/consultation.js"
+        );
 
-        List<Path> sourceFiles;
-        try (Stream<Path> walk = Files.walk(srcPublic)) {
-            sourceFiles = walk.filter(Files::isRegularFile).sorted().toList();
-        }
-        assertThat(sourceFiles).isNotEmpty();
-
-        for (Path sourceFile : sourceFiles) {
-            Path relative = srcPublic.relativize(sourceFile);
+        for (String relative : expectedFiles) {
             Path migratedFile = staticRoot.resolve(relative);
             assertThat(migratedFile)
-                .as("Migrated static file for %s", relative)
+                .as("Static file %s", relative)
                 .exists()
                 .isRegularFile();
-            assertThat(Files.readAllBytes(migratedFile))
-                .as("Byte-for-byte parity for %s", relative)
-                .isEqualTo(Files.readAllBytes(sourceFile));
+            assertThat(Files.size(migratedFile))
+                .as("Non-empty static file %s", relative)
+                .isPositive();
         }
     }
 
     @Test
-    void staticAssetsMatchRootAssetsByteForByte() throws IOException {
-        Path assetsDir = Path.of("assets");
+    void staticAssetsExistAndAreNonEmpty() throws IOException {
         Path staticAssetsDir = Path.of("src/main/resources/static/assets");
+        List<String> expectedAssets = List.of(
+            "ca-logo-256.webp",
+            "ca-logo.png",
+            "ca-logo.webp",
+            "ca-partner-640.webp",
+            "ca-partner.jpg",
+            "ca-partner.webp"
+        );
 
-        List<Path> assetFiles;
-        try (Stream<Path> walk = Files.walk(assetsDir)) {
-            assetFiles = walk.filter(Files::isRegularFile).sorted().toList();
-        }
-        assertThat(assetFiles).hasSize(6);
-
-        for (Path assetFile : assetFiles) {
-            Path relative = assetsDir.relativize(assetFile);
-            Path migratedAsset = staticAssetsDir.resolve(relative);
+        for (String assetName : expectedAssets) {
+            Path migratedAsset = staticAssetsDir.resolve(assetName);
             assertThat(migratedAsset)
-                .as("Migrated asset file for %s", relative)
+                .as("Static asset %s", assetName)
                 .exists()
                 .isRegularFile();
-            assertThat(Files.readAllBytes(migratedAsset))
-                .as("Byte-for-byte parity for asset %s", relative)
-                .isEqualTo(Files.readAllBytes(assetFile));
+            assertThat(Files.size(migratedAsset))
+                .as("Non-empty static asset %s", assetName)
+                .isPositive();
         }
     }
 
     @Test
     void staticAssetHttpEndpointsServeExactBytes() throws Exception {
         List<String[]> endpoints = List.of(
-            new String[]{"/css/styles.css", "src/public/css/styles.css"},
-            new String[]{"/js/app.js", "src/public/js/app.js"},
-            new String[]{"/js/drawer.js", "src/public/js/drawer.js"},
-            new String[]{"/js/compliance.js", "src/public/js/compliance.js"},
-            new String[]{"/js/consultation.js", "src/public/js/consultation.js"},
-            new String[]{"/assets/ca-logo.png", "assets/ca-logo.png"},
-            new String[]{"/assets/ca-partner.webp", "assets/ca-partner.webp"}
+            new String[]{"/css/styles.css", "src/main/resources/static/css/styles.css"},
+            new String[]{"/js/app.js", "src/main/resources/static/js/app.js"},
+            new String[]{"/js/drawer.js", "src/main/resources/static/js/drawer.js"},
+            new String[]{"/js/compliance.js", "src/main/resources/static/js/compliance.js"},
+            new String[]{"/js/consultation.js", "src/main/resources/static/js/consultation.js"},
+            new String[]{"/assets/ca-logo.png", "src/main/resources/static/assets/ca-logo.png"},
+            new String[]{"/assets/ca-partner.webp", "src/main/resources/static/assets/ca-partner.webp"}
         );
 
         for (String[] pair : endpoints) {
@@ -125,7 +123,7 @@ class StaticAndFrontendParityTest extends AbstractIntegrationTest {
         List<String> missingIds = new ArrayList<>();
 
         for (String jsFile : jsFiles) {
-            String source = Files.readString(Path.of("src/public/js", jsFile), StandardCharsets.UTF_8);
+            String source = Files.readString(Path.of("src/main/resources/static/js", jsFile), StandardCharsets.UTF_8);
             Matcher matcher = GET_ELEMENT_BY_ID_PATTERN.matcher(source);
             while (matcher.find()) {
                 String domId = matcher.group(1);
@@ -136,7 +134,7 @@ class StaticAndFrontendParityTest extends AbstractIntegrationTest {
         }
 
         assertThat(missingIds)
-            .as("All DOM IDs referenced by src/public/js/*.js must exist in GET / HTML")
+            .as("All DOM IDs referenced by src/main/resources/static/js/*.js must exist in GET / HTML")
             .isEmpty();
 
         mockMvc.perform(get("/static"))

@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: ca-firm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ca_firm
+      POSTGRES_USER: ca_firm_user
+      POSTGRES_PASSWORD: ca_firm_dev_password
+      TZ: Asia/Kolkata
+    ports:
+      - "5432:5432"
+    volumes:
+      - ca_firm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ca_firm_user -d ca_firm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ca_firm_pgdata:
