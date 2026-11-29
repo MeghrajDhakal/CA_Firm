@@ -297,8 +297,8 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         JsonNode taskNode = tasksArray.get(0);
         assertThat(taskNode.path("id").asLong()).isEqualTo(employeeATask.getId());
-        assertThat(taskNode.path("title").asText()).isEqualTo("Q3 GSTR-3B Reconciliation");
-        assertThat(taskNode.path("clientName").asText()).isEqualTo("Brahmaputra Tea Estates Pvt Ltd");
+        assertThat(taskNode.path("title").asString()).isEqualTo("Q3 GSTR-3B Reconciliation");
+        assertThat(taskNode.path("clientName").asString()).isEqualTo("Brahmaputra Tea Estates Pvt Ltd");
         assertThat(taskNode.has("amount")).isFalse();
         assertThat(taskNode.has("billingStatus")).isFalse();
         assertThat(taskNode.has("invoiceNumber")).isFalse();
@@ -313,7 +313,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
             .andExpect(status().isOk())
             .andReturn();
         JsonNode patchedNode = objectMapper.readTree(patchResult.getResponse().getContentAsString());
-        assertThat(patchedNode.path("status").asText()).isEqualTo("UNDER_REVIEW");
+        assertThat(patchedNode.path("status").asString()).isEqualTo("UNDER_REVIEW");
         assertThat(patchedNode.has("amount")).isFalse();
         assertThat(patchedNode.has("billingStatus")).isFalse();
         assertThat(patchedNode.has("invoiceNumber")).isFalse();
@@ -425,7 +425,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         assertThat(createdDto.path("gstAmount").decimalValue()).isEqualByComparingTo("2222.22");
         assertThat(createdDto.path("totalAmount").decimalValue()).isEqualByComparingTo("14567.89");
         long invoiceId = createdDto.path("id").asLong();
-        String invoiceNumber = createdDto.path("invoiceNumber").asText();
+        String invoiceNumber = createdDto.path("invoiceNumber").asString();
 
         Invoice persisted = invoiceRepository.findWithDetailsById(invoiceId).orElseThrow();
         assertThat(persisted.getSubtotal()).isEqualByComparingTo("12345.67");

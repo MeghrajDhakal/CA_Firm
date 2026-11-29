@@ -77,8 +77,8 @@ class ConsultationApiTest extends AbstractIntegrationTest {
             .andReturn();
 
         JsonNode booking = objectMapper.readTree(result.getResponse().getContentAsString()).path("booking");
-        String bookingId = booking.path("bookingId").asText();
-        String whatsappUrl = booking.path("whatsappUrl").asText();
+        String bookingId = booking.path("bookingId").asString();
+        String whatsappUrl = booking.path("whatsappUrl").asString();
 
         assertThat(bookingId).matches("^DBC-\\d{4}-\\d{4}$");
         assertThat(whatsappUrl).startsWith("https://wa.me/918798478199?text=");
@@ -108,8 +108,8 @@ class ConsultationApiTest extends AbstractIntegrationTest {
             .andReturn();
 
         JsonNode xssBooking = objectMapper.readTree(xssResult.getResponse().getContentAsString()).path("booking");
-        assertThat(xssBooking.path("clientName").asText()).doesNotContain("<", ">", "\u0000");
-        assertThat(xssBooking.path("notes").asText()).doesNotContain("<", ">");
+        assertThat(xssBooking.path("clientName").asString()).doesNotContain("<", ">", "\u0000");
+        assertThat(xssBooking.path("notes").asString()).doesNotContain("<", ">");
         assertThat(consultationRepository.findAll().getFirst().getClientName()).doesNotContain("<", ">", "\u0000");
 
         for (String badPhone : List.of("--------", "aaaaaaaa", "+()- ()-", "        ", "12345")) {
@@ -154,7 +154,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/consultations/book")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(oversizedPayload))
-            .andExpect(status().isPayloadTooLarge())
+            .andExpect(status().isContentTooLarge())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.success").value(false));
     }
@@ -178,7 +178,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
             .andReturn();
 
         String savedId = objectMapper.readTree(falseResult.getResponse().getContentAsString())
-            .path("callback").path("id").asText();
+            .path("callback").path("id").asString();
         QuickCallback persisted = quickCallbackRepository.findById(savedId).orElseThrow();
         assertThat(persisted.isPriority()).isFalse();
 
@@ -201,7 +201,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
                         .andExpect(status().isCreated())
                         .andReturn();
                     return objectMapper.readTree(res.getResponse().getContentAsString())
-                        .path("callback").path("id").asText();
+                        .path("callback").path("id").asString();
                 });
             }
 

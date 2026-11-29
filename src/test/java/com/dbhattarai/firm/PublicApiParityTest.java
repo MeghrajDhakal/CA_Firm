@@ -33,8 +33,8 @@ class PublicApiParityTest extends AbstractIntegrationTest {
             .andReturn();
 
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        assertThat(root.path("timestamp").asText()).isNotBlank();
-        assertThat(Instant.parse(root.path("timestamp").asText())).isNotNull();
+        assertThat(root.path("timestamp").asString()).isNotBlank();
+        assertThat(Instant.parse(root.path("timestamp").asString())).isNotNull();
     }
 
     @Test
@@ -81,8 +81,8 @@ class PublicApiParityTest extends AbstractIntegrationTest {
             JsonNode gstr3bIst = findRuleById(
                 objectMapper.readTree(istResult.getResponse().getContentAsString()), "gstr-3b");
             assertThat(gstr3bIst.path("urgency").path("daysLeft").asLong()).isZero();
-            assertThat(gstr3bIst.path("urgency").path("category").asText()).isEqualTo("critical");
-            assertThat(gstr3bIst.path("urgency").path("daysLeftText").asText()).isEqualTo("Due Today!");
+            assertThat(gstr3bIst.path("urgency").path("category").asString()).isEqualTo("critical");
+            assertThat(gstr3bIst.path("urgency").path("daysLeftText").asString()).isEqualTo("Due Today!");
         } finally {
             TimeZone.setDefault(previousDefault);
         }
@@ -95,7 +95,7 @@ class PublicApiParityTest extends AbstractIntegrationTest {
         JsonNode gstr3bNext = findRuleById(
             objectMapper.readTree(nextMonthResult.getResponse().getContentAsString()), "gstr-3b");
         assertThat(gstr3bNext.path("urgency").path("daysLeft").asLong()).isEqualTo(29L);
-        assertThat(gstr3bNext.path("urgency").path("category").asText()).isEqualTo("open");
+        assertThat(gstr3bNext.path("urgency").path("category").asString()).isEqualTo("open");
 
         // Year-end rollover (Dec 21, 2026 -> Jan 20, 2027 & Mar 15, 2027 & Oct 31, 2027)
         MvcResult rolloverResult = mockMvc.perform(
@@ -105,7 +105,7 @@ class PublicApiParityTest extends AbstractIntegrationTest {
         JsonNode rolloverRoot = objectMapper.readTree(rolloverResult.getResponse().getContentAsString());
         assertThat(findRuleById(rolloverRoot, "gstr-3b").path("urgency").path("daysLeft").asLong()).isEqualTo(30L);
         assertThat(findRuleById(rolloverRoot, "advance-tax").path("urgency").path("daysLeft").asLong()).isEqualTo(84L);
-        assertThat(findRuleById(rolloverRoot, "mca-filing").path("dueFormatted").asText()).contains("2027");
+        assertThat(findRuleById(rolloverRoot, "mca-filing").path("dueFormatted").asString()).contains("2027");
     }
 
     @Test
@@ -237,7 +237,7 @@ class PublicApiParityTest extends AbstractIntegrationTest {
 
     private static JsonNode findRuleById(JsonNode deadlinesResponse, String id) {
         for (JsonNode item : deadlinesResponse.path("deadlines")) {
-            if (id.equals(item.path("id").asText())) {
+            if (id.equals(item.path("id").asString())) {
                 return item;
             }
         }
@@ -248,7 +248,7 @@ class PublicApiParityTest extends AbstractIntegrationTest {
         for (JsonNode dayNode : calendarRoot.path("days")) {
             if (dayNode.path("day").asInt() == day) {
                 return dayNode.path("markers").valueStream()
-                    .map(JsonNode::asText)
+                    .map(JsonNode::asString)
                     .toList();
             }
         }
