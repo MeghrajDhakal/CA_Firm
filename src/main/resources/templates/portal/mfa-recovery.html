@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Save MFA Recovery Codes | D Bhattarai &amp; Co</title>
+  <link rel="stylesheet" th:href="@{/css/fonts.css}">
+  <link rel="stylesheet" th:href="@{/css/styles.css}">
+  <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body>
+  <main class="section section-surface">
+    <div class="container container-narrow">
+      <div class="section-head section-head--centered">
+        <div class="eyebrow">
+          <span>MFA Enrollment Complete</span>
+        </div>
+        <h1 class="section-title">Single-Use MFA Recovery Codes</h1>
+        <p class="section-subtitle">
+          Store these emergency recovery codes offline in a secure location. Each code works once if you lose your authenticator app.
+        </p>
+      </div>
+
+      <div class="booking-card" id="mfaRecoveryCard">
+        <div th:if="${recoveryCodes != null}">
+          <div class="portal-alert portal-alert--error" role="status">
+            <span>Shown once only: copy these codes now before continuing. Refreshing this page clears them.</span>
+          </div>
+          <ul id="mfaRecoveryCodesList" class="portal-recovery-grid">
+            <li th:each="code : ${recoveryCodes}">
+              <code class="recovery-code-item" th:text="${code}">XXXXX-XXXXX</code>
+            </li>
+          </ul>
+        </div>
+        <div th:if="${recoveryCodes == null}">
+          <p class="portal-muted" id="mfaRecoveryClearedNote">
+            Recovery codes were already shown once and cleared from this session. If you need a new set, regenerate them inside the portal using your authenticator app.
+          </p>
+        </div>
+
+        <div class="booking-submit-row" style="margin-top:1.25rem;">
+          <a class="btn btn-primary" id="mfaRecoveryContinueLink" th:href="@{/portal}">Continue to Portal</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

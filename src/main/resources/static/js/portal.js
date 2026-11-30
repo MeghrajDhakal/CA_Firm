@@ -493,6 +493,10 @@
 
       var statusTd = el('td');
       statusTd.appendChild(buildBadge(user.enabled ? 'Enabled' : 'Disabled', user.enabled ? 'ok' : 'disabled'));
+      if (user.mustChangePassword) {
+        statusTd.appendChild(document.createTextNode(' '));
+        statusTd.appendChild(buildBadge('Temp PW pending', 'open'));
+      }
       tr.appendChild(statusTd);
 
       var mfaTd = el('td');
@@ -510,17 +514,25 @@
       });
       actionWrap.appendChild(toggleBtn);
 
-      var resetBtn = el('button', 'btn btn-secondary btn-sm', 'Reset Password');
+      var resetBtn = el('button', 'btn btn-secondary btn-sm', 'Set Temp PW');
       resetBtn.type = 'button';
       actionWrap.appendChild(resetBtn);
+
+      var resetMfaBtn = el('button', 'btn btn-secondary btn-sm', 'Reset MFA');
+      resetMfaBtn.type = 'button';
+      resetMfaBtn.setAttribute('data-reset-mfa-user-id', String(user.id));
+      resetMfaBtn.addEventListener('click', function () {
+        openResetMfaDialog(user);
+      });
+      actionWrap.appendChild(resetMfaBtn);
 
       var resetPanel = el('div', 'portal-inline-actions');
       resetPanel.hidden = true;
       var pwInput = el('input', 'form-control');
       pwInput.type = 'password';
-      pwInput.placeholder = 'Min 12 chars';
+      pwInput.placeholder = 'Temp PW (min 12, 24h)';
       pwInput.minLength = 12;
-      var pwSaveBtn = el('button', 'btn btn-primary btn-sm', 'Save PW');
+      var pwSaveBtn = el('button', 'btn btn-primary btn-sm', 'Issue Temp PW');
       pwSaveBtn.type = 'button';
       pwSaveBtn.addEventListener('click', function () {
         handleAdminResetPassword(user, pwInput, pwSaveBtn, resetPanel);
@@ -639,12 +651,98 @@
       });
       pwInput.value = '';
       resetPanel.hidden = true;
-      showBanner('Password updated for ' + user.username + '.', 'success');
+      showBanner(
+        'Issued temporary password for ' + user.username + ' (expires in 24h); active sessions invalidated and password change required at next sign-in.',
+        'success'
+      );
+      await refreshAdminWorkspace();
     } catch (err) {
       showBanner(err.message, 'error');
     } finally {
       button.disabled = false;
     }
+  }
+
+  var pendingMfaResetUser = null;
+
+  function openResetMfaDialog(user) {
+    var dialog = document.getElementById('resetMfaDialog');
+    var summary = document.getElementById('resetMfaDialogSummary');
+    var ownCodeGroup = document.getElementById('resetMfaOwnCodeGroup');
+    var ownCodeInput = document.getElementById('resetMfaOwnCodeInput');
+    var currentUserEl = document.getElementById('portalCurrentUser');
+    var currentUsername = currentUserEl ? currentUserEl.textContent.trim().toLowerCase() : '';
+    var isSelf = currentUsername === (user.username || '').toLowerCase();
+
+    pendingMfaResetUser = user;
+    if (!dialog) {
+      return;
+    }
+    if (summary) {
+      summary.textContent =
+        'Reset TOTP MFA for ' + user.username + '? Existing sessions will be signed out immediately and MFA re-enrollment will be required on next login.';
+    }
+    if (ownCodeGroup && ownCodeInput) {
+      ownCodeInput.value = '';
+      ownCodeGroup.hidden = !(isSelf && user.mfaEnabled);
+    }
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', 'open');
+    }
+  }
+
+  function closeResetMfaDialog() {
+    var dialog = document.getElementById('resetMfaDialog');
+    pendingMfaResetUser = null;
+    if (!dialog) {
+      return;
+    }
+    if (typeof dialog.close === 'function' && dialog.open) {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+  }
+
+  function wireResetMfaDialog() {
+    var dialog = document.getElementById('resetMfaDialog');
+    var confirmBtn = document.getElementById('resetMfaConfirmBtn');
+    var cancelBtn = document.getElementById('resetMfaCancelBtn');
+    if (!dialog || !confirmBtn || !cancelBtn) {
+      return;
+    }
+    cancelBtn.addEventListener('click', closeResetMfaDialog);
+    confirmBtn.addEventListener('click', async function () {
+      if (!pendingMfaResetUser) {
+        closeResetMfaDialog();
+        return;
+      }
+      var target = pendingMfaResetUser;
+      var ownCodeInput = document.getElementById('resetMfaOwnCodeInput');
+      var payload = {};
+      if (ownCodeInput && ownCodeInput.value.trim()) {
+        payload.currentCode = ownCodeInput.value.trim();
+      }
+      hideBanner();
+      confirmBtn.disabled = true;
+      try {
+        await portalFetchJson('/api/portal/users/' + encodeURIComponent(target.id) + '/mfa/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        closeResetMfaDialog();
+        showBanner('Reset MFA for ' + target.username + '. Sessions invalidated; re-enrollment forced at next sign-in.', 'success');
+        await refreshAdminWorkspace();
+      } catch (err) {
+        closeResetMfaDialog();
+        showBanner(err.message, 'error');
+      } finally {
+        confirmBtn.disabled = false;
+      }
+    });
   }
 
   function wireCreateTaskForm() {
@@ -708,7 +806,10 @@
           })
         });
         form.reset();
-        showBanner('Created user ' + created.username + ' (' + created.role + '). Mandatory MFA setup will run at first sign-in.', 'success');
+        showBanner(
+          'Created ' + created.username + ' (' + created.role + ') with a 24h temporary password. They must set a new password before enrolling MFA.',
+          'success'
+        );
         await refreshAdminWorkspace();
       } catch (err) {
         showBanner(err.message, 'error');
@@ -738,7 +839,49 @@
           })
         });
         form.reset();
-        showBanner('Your password has been updated.', 'success');
+        showBanner('Your password has been updated. All other sessions have been signed out.', 'success');
+      } catch (err) {
+        showBanner(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
+  function wireRegenerateRecoveryForm() {
+    var form = document.getElementById('regenRecoveryForm');
+    if (!form) {
+      return;
+    }
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      hideBanner();
+      var codeInput = document.getElementById('regenTotpCode');
+      var outputEl = document.getElementById('regenRecoveryOutput');
+      var submitBtn = document.getElementById('regenRecoverySubmitBtn');
+      submitBtn.disabled = true;
+      try {
+        var result = await portalFetchJson('/api/portal/mfa/recovery-codes/regenerate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: codeInput.value.trim() })
+        });
+        form.reset();
+        if (outputEl && Array.isArray(result.recoveryCodes)) {
+          clearNode(outputEl);
+          outputEl.appendChild(
+            el('div', 'portal-alert portal-alert--error', 'Shown once only: copy these new recovery codes offline now. Previous unused codes are now void.')
+          );
+          var grid = el('ul', 'portal-recovery-grid');
+          result.recoveryCodes.forEach(function (c) {
+            var item = el('li');
+            item.appendChild(el('code', 'recovery-code-item', c));
+            grid.appendChild(item);
+          });
+          outputEl.appendChild(grid);
+          outputEl.hidden = false;
+        }
+        showBanner('Generated 10 fresh single-use MFA recovery codes.', 'success');
       } catch (err) {
         showBanner(err.message, 'error');
       } finally {
@@ -816,7 +959,9 @@
     wireDiagnosticButtons();
     wireCreateTaskForm();
     wireCreateStaffUserForm();
+    wireResetMfaDialog();
     wireChangeOwnPasswordForm();
+    wireRegenerateRecoveryForm();
 
     if (document.getElementById('employeeTaskWorkspace')) {
       refreshEmployeeWorkspace();

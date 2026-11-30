@@ -20,7 +20,7 @@
             Configure your authenticator app using the setup key below, then submit the 6-digit verification code for
           </span>
           <span th:unless="${enrollmentMode}">
-            Enter the 6-digit time-based verification code from your authenticator app for
+            Enter the 6-digit code from your authenticator app (or one single-use recovery code) for
           </span>
           <strong th:text="${username}">staff</strong>.
         </p>
@@ -35,19 +35,18 @@
         </div>
 
         <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
-          <span>Invalid or expired 6-digit verification code.</span>
+          <span th:text="${enrollmentMode} ? 'Invalid or expired 6-digit verification code.' : 'Invalid verification or recovery code.'">Invalid verification code.</span>
         </div>
 
         <form th:action="@{/portal/mfa}" method="post" class="form-stack" id="portalMfaForm">
           <div class="field">
-            <label class="field-label" for="totpCode">6-Digit Authenticator Code</label>
+            <label class="field-label" for="totpCode"
+              th:text="${enrollmentMode} ? '6-Digit Authenticator Code' : 'Authenticator or Recovery Code'">6-Digit Authenticator Code</label>
             <input
               id="totpCode"
               name="code"
               type="text"
-              inputmode="numeric"
-              pattern="[0-9]{6}"
-              maxlength="6"
+              th:attr="inputmode=${enrollmentMode} ? 'numeric' : 'text',pattern=${enrollmentMode} ? '[0-9]{6}' : null,maxlength=${enrollmentMode} ? '6' : '24'"
               class="form-control tabular-nums"
               required
               autocomplete="one-time-code"
@@ -56,7 +55,7 @@
 
           <div class="booking-submit-row">
             <button type="submit" class="btn btn-primary" id="portalMfaSubmitBtn">
-              <span th:text="${enrollmentMode} ? 'Activate MFA &amp; Enter Portal' : 'Verify &amp; Continue'">Verify &amp; Continue</span>
+              <span th:text="${enrollmentMode} ? 'Activate MFA &amp; Generate Recovery Codes' : 'Verify &amp; Continue'">Verify &amp; Continue</span>
             </button>
           </div>
         </form>

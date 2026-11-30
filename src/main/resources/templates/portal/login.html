@@ -24,6 +24,12 @@
         <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
           <span>Invalid username or password. Please try again.</span>
         </div>
+        <div th:if="${param.expired}" class="status-pill status-pill--critical" role="alert">
+          <span>Your temporary password has expired. Ask an administrator to issue a new password reset.</span>
+        </div>
+        <div th:if="${param.revoked}" class="status-pill status-pill--critical" role="alert">
+          <span>Your session was ended because your password or security settings changed. Sign in again.</span>
+        </div>
         <div th:if="${param.disabled}" class="status-pill status-pill--critical" role="alert">
           <span>Your portal account has been disabled by an administrator.</span>
         </div>

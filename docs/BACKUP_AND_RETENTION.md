@@ -21,3 +21,5 @@ Store resulting `ca-firm-backup-*.tar.gz` and `.sha256` files in immutable objec
 2. Verify checksum: `sha256sum -c ca-firm-backup-<ts>.tar.gz.sha256`.
 3. Extract bundle, restore PostgreSQL via `pg_restore -U "$DB_USERNAME" -d "$DB_NAME" --clean --if-exists db-<ts>.dump`, and restore `vault-<ts>.tar.gz` to `/var/lib/ca-firm/vault`.
 4. Start application (`SPRING_PROFILES_ACTIVE=prod`) and verify `/health`, sample client decryption, and vault download integrity.
+
+See [`docs/DEPLOYMENT.md`](./DEPLOYMENT.md) for Nginx edge configuration, Cloudflare `real_ip` setup, and auth hardening environment variables.

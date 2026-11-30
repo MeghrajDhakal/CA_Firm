@@ -160,3 +160,35 @@
   overflow-x: auto;
   font-size: 0.8rem;
 }
+
+.portal-recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.portal-recovery-grid li {
+  background: var(--bg-surface-subtle, #f8fafc);
+  border: 1px solid var(--border-hairline, #e2e8f0);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.portal-dialog {
+  max-width: 480px;
+  width: calc(100% - 2rem);
+  border: 1px solid var(--border-hairline, #e2e8f0);
+  border-radius: 10px;
+  padding: 1.5rem;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+}
+
+.portal-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}

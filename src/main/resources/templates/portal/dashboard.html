@@ -176,7 +176,7 @@
           <div class="portal-panel-head">
             <div>
               <h3 class="service-title">Team Management</h3>
-              <p class="portal-muted">Add staff members, enable or disable accounts immediately, and reset passwords.</p>
+              <p class="portal-muted">Provision accounts with 24h temporary passwords, enable or disable access immediately, issue temporary password resets, and reset lost MFA authenticators.</p>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="refreshTeamBtn">Refresh Team</button>
           </div>
@@ -185,6 +185,7 @@
           </div>
 
           <h4 class="service-title" style="margin-top:1.25rem;">Add Staff Member</h4>
+          <p class="portal-muted">Staff created or reset by an administrator receive a temporary password (valid 24 hours) and must replace it before enrolling TOTP MFA.</p>
           <form id="createStaffUserForm" class="portal-form-grid">
             <div class="portal-field">
               <label for="newStaffUsername">Username</label>
@@ -202,14 +203,27 @@
               </select>
             </div>
             <div class="portal-field">
-              <label for="newStaffPassword">Initial Password (min 12 chars)</label>
+              <label for="newStaffPassword">Temporary Password (valid 24h, min 12 chars)</label>
               <input id="newStaffPassword" type="password" class="form-control" minlength="12" maxlength="128" required autocomplete="new-password">
             </div>
             <div class="portal-field--wide">
-              <button type="submit" class="btn btn-primary btn-sm" id="createStaffSubmitBtn">Create Staff User</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="createStaffSubmitBtn">Create Staff User (Temp PW)</button>
             </div>
           </form>
         </div>
+
+        <dialog id="resetMfaDialog" class="portal-dialog" aria-labelledby="resetMfaDialogTitle">
+          <h4 class="service-title" id="resetMfaDialogTitle">Confirm MFA Reset</h4>
+          <p class="service-desc" id="resetMfaDialogSummary">Reset MFA authenticator for this staff account?</p>
+          <div id="resetMfaOwnCodeGroup" class="portal-field" hidden>
+            <label for="resetMfaOwnCodeInput">Current 6-Digit TOTP or Recovery Code</label>
+            <input id="resetMfaOwnCodeInput" type="text" class="form-control" maxlength="24" autocomplete="one-time-code">
+          </div>
+          <div class="portal-inline-actions" style="margin-top:1rem;">
+            <button type="button" class="btn btn-primary btn-sm" id="resetMfaConfirmBtn">Confirm Reset MFA</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="resetMfaCancelBtn">Cancel</button>
+          </div>
+        </dialog>
       </section>
 
       <!-- Verified Client Self-Service Workspace -->
@@ -226,10 +240,10 @@
         <div id="portalClientOutput" class="service-desc" style="margin-top:0.75rem;"></div>
       </section>
 
-      <!-- Authenticated Self-Service Password Rotation -->
+      <!-- Authenticated Self-Service Password & MFA Recovery Rotation -->
       <section class="booking-card portal-panel" sec:authorize="isAuthenticated()" aria-labelledby="accountPasswordHeading" id="accountPasswordCard">
-        <h2 class="service-title" id="accountPasswordHeading">Account Password</h2>
-        <p class="service-desc">Rotate your portal password (minimum 12 characters).</p>
+        <h2 class="service-title" id="accountPasswordHeading">Account Password &amp; MFA Recovery</h2>
+        <p class="service-desc">Rotate your portal password (minimum 12 characters). Changing your password signs out all other active sessions.</p>
         <form id="changePasswordForm" class="portal-form-grid">
           <div class="portal-field">
             <label for="currentPasswordInput">Current Password</label>
@@ -243,6 +257,22 @@
             <button type="submit" class="btn btn-secondary btn-sm" id="changePasswordSubmitBtn">Update Password</button>
           </div>
         </form>
+
+        <div sec:authorize="hasAnyRole('ADMIN','EMPLOYEE')" id="mfaRecoveryRegenSection" style="margin-top:1.25rem;">
+          <hr class="portal-divider">
+          <h3 class="service-title">Regenerate Single-Use MFA Recovery Codes</h3>
+          <p class="portal-muted">Enter a current 6-digit authenticator code to invalidate any unused recovery codes and issue 10 fresh ones (shown once).</p>
+          <form id="regenRecoveryForm" class="portal-form-grid">
+            <div class="portal-field">
+              <label for="regenTotpCode">Current 6-Digit Authenticator Code</label>
+              <input id="regenTotpCode" type="text" class="form-control tabular-nums" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code">
+            </div>
+            <div class="portal-field--wide">
+              <button type="submit" class="btn btn-secondary btn-sm" id="regenRecoverySubmitBtn">Regenerate Recovery Codes</button>
+            </div>
+          </form>
+          <div id="regenRecoveryOutput" style="margin-top:0.75rem;" hidden></div>
+        </div>
       </section>
     </div>
   </main>
