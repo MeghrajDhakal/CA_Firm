@@ -476,7 +476,7 @@
     var table = el('table', 'portal-table');
     var thead = el('thead');
     var headRow = el('tr');
-    ['Username', 'Full Name', 'Role', 'Open Tasks', 'Status', 'MFA', 'Actions'].forEach(function (heading) {
+    ['Username', 'Full Name', 'Role', 'Open Tasks', 'Status', 'Sign-In', 'MFA', 'Actions'].forEach(function (heading) {
       headRow.appendChild(el('th', null, heading));
     });
     thead.appendChild(headRow);
@@ -498,6 +498,20 @@
         statusTd.appendChild(buildBadge('Temp PW pending', 'open'));
       }
       tr.appendChild(statusTd);
+
+      var signInTd = el('td');
+      if (user.neverSignedIn) {
+        var deadline = user.tempPasswordExpiresAt || user.mfaEnrollmentExpiresAt;
+        var expired = Boolean(deadline && new Date(deadline).getTime() < Date.now());
+        signInTd.appendChild(buildBadge(expired ? 'Never signed in (expired)' : 'Never signed in', expired ? 'disabled' : 'open'));
+      } else {
+        var activeBadge = buildBadge('Signed in', 'ok');
+        if (user.lastLoginAt) {
+          activeBadge.title = 'Last sign-in: ' + user.lastLoginAt;
+        }
+        signInTd.appendChild(activeBadge);
+      }
+      tr.appendChild(signInTd);
 
       var mfaTd = el('td');
       mfaTd.appendChild(buildBadge(user.mfaEnabled ? 'Enrolled' : 'Pending setup', user.mfaEnabled ? 'ok' : 'open'));

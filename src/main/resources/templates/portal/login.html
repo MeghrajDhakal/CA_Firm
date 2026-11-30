@@ -27,6 +27,9 @@
         <div th:if="${param.expired}" class="status-pill status-pill--critical" role="alert">
           <span>Your temporary password has expired. Ask an administrator to issue a new password reset.</span>
         </div>
+        <div th:if="${param.mfaExpired}" class="status-pill status-pill--critical" role="alert">
+          <span>Your first-time MFA enrollment window has expired. Ask an administrator to reset your account.</span>
+        </div>
         <div th:if="${param.revoked}" class="status-pill status-pill--critical" role="alert">
           <span>Your session was ended because your password or security settings changed. Sign in again.</span>
         </div>
