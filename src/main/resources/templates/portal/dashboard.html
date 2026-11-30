@@ -8,11 +8,12 @@
   <meta th:if="${_csrf != null}" name="_csrf_header" th:content="${_csrf.headerName}">
   <link rel="stylesheet" th:href="@{/css/fonts.css}">
   <link rel="stylesheet" th:href="@{/css/styles.css}">
+  <link rel="stylesheet" th:href="@{/css/portal.css}">
   <script defer th:src="@{/js/portal.js}"></script>
 </head>
 <body>
   <main class="section section-surface">
-    <div class="container container-narrow">
+    <div class="container">
       <div class="section-head section-head--split">
         <div>
           <div class="eyebrow">
@@ -24,7 +25,7 @@
             (<span id="portalCurrentRoles" sec:authentication="authorities">ROLE_USER</span>)
           </p>
         </div>
-        <div style="display:flex;gap:0.5rem;align-items:center;">
+        <div class="portal-inline-actions">
           <a class="btn btn-secondary btn-sm" th:href="@{/}">Public Firm Website</a>
           <form th:action="@{/logout}" method="post">
             <button type="submit" class="btn btn-secondary btn-sm" id="portalLogoutBtn">Sign Out</button>
@@ -32,11 +33,45 @@
         </div>
       </div>
 
-      <!-- Staff & Admin Workspace (Tasks, Engagements, Vault) -->
-      <section class="booking-card" sec:authorize="hasAnyRole('ADMIN','EMPLOYEE')" aria-labelledby="portalTasksHeading" id="portalStaffSection">
+      <div id="portalAlertBanner" class="portal-alert" role="alert" aria-live="polite" hidden>
+        <span id="portalAlertText"></span>
+        <button type="button" id="portalAlertClose" class="btn btn-secondary btn-sm">Dismiss</button>
+      </div>
+
+      <!-- Employee Open Work Pool & Assigned Queue -->
+      <section sec:authorize="hasRole('EMPLOYEE')" id="employeeTaskWorkspace" aria-labelledby="employeeOpenPoolHeading">
+        <div class="booking-card" id="employeeOpenPoolCard">
+          <div class="portal-panel-head">
+            <div>
+              <h2 class="service-title" id="employeeOpenPoolHeading">Open Work Pool</h2>
+              <p class="service-desc">Unassigned compliance deliverables available to claim directly.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshOpenPoolBtn">Refresh Open Pool</button>
+          </div>
+          <div id="openPoolContainer" class="portal-table-wrap">
+            <p class="portal-muted">Loading open work pool...</p>
+          </div>
+        </div>
+
+        <div class="booking-card portal-panel" id="employeeMyTasksCard">
+          <div class="portal-panel-head">
+            <div>
+              <h2 class="service-title" id="employeeMyTasksHeading">My Assigned Tasks</h2>
+              <p class="service-desc">Update deliverable status or return untouched PENDING tasks back to the open pool.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshMyTasksBtn">Refresh My Tasks</button>
+          </div>
+          <div id="myTasksContainer" class="portal-table-wrap">
+            <p class="portal-muted">Loading your assigned tasks...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Staff & Admin Quick API Workspace (Engagements, Vault, Raw Queue) -->
+      <section class="booking-card portal-panel" sec:authorize="hasAnyRole('ADMIN','EMPLOYEE')" aria-labelledby="portalTasksHeading" id="portalStaffSection">
         <h2 class="service-title" id="portalTasksHeading">Task &amp; Engagement Queue</h2>
         <p class="service-desc">
-          Access assigned compliance deliverables, update work status, and upload encrypted vault documents.
+          Inspect active engagements, encrypted Section 44AA vault documents, and raw JSON task feeds.
         </p>
         <div class="booking-actions-row">
           <button type="button" class="btn btn-primary btn-sm" data-portal-fetch="tasks" data-endpoint="/api/portal/tasks" data-target="portalTasksOutput">Load Tasks</button>
@@ -48,11 +83,11 @@
         <div id="portalVaultOutput" class="service-desc" style="margin-top:0.75rem;"></div>
       </section>
 
-      <!-- Admin-Only Partner Administration, UDIN, Outbox, Audit & Billing -->
-      <section class="booking-card" sec:authorize="hasRole('ADMIN')" aria-labelledby="portalAdminHeading" id="portalAdminSection" style="margin-top:1.5rem;">
+      <!-- Admin-Only Task Assignment, Team Management, UDIN, Outbox & Billing -->
+      <section class="booking-card portal-panel" sec:authorize="hasRole('ADMIN')" aria-labelledby="portalAdminHeading" id="portalAdminSection">
         <h2 class="service-title" id="portalAdminHeading">Partner Administration, UDIN &amp; Billing</h2>
         <p class="service-desc">
-          Manage client KYC records, consultation inquiries, invoicing, UDIN registry, notification outbox, and immutable audit logs.
+          Manage task assignments and open pool capacity, staff team accounts, client KYC records, invoicing, UDIN registry, outbox alerts, and audit ledger.
         </p>
         <div class="booking-actions-row">
           <a class="btn btn-primary btn-sm" th:href="@{/api/billing/invoices}">Invoices API</a>
@@ -67,10 +102,118 @@
           <button type="button" class="btn btn-secondary btn-sm" data-portal-post="/api/portal/outbox/dispatch" data-target="portalAdminOutput">Dispatch Pending Outbox Alerts</button>
           <div id="portalAdminOutput" class="service-desc" style="margin-top:0.5rem;"></div>
         </div>
+
+        <hr class="portal-divider">
+
+        <!-- Admin All Tasks & Inline Assignee Control -->
+        <div id="adminAllTasksCard">
+          <div class="portal-panel-head">
+            <div>
+              <h3 class="service-title">All Practice Tasks</h3>
+              <p class="portal-muted">Assign tasks to staff members, filter open-pool items, or move tasks back to the open pool.</p>
+            </div>
+            <div class="portal-inline-actions">
+              <label for="adminTasksFilter" class="portal-muted">Filter:</label>
+              <select id="adminTasksFilter" class="form-control">
+                <option value="ALL">All tasks</option>
+                <option value="OPEN_POOL">Open pool</option>
+                <option value="ASSIGNED">Assigned</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="refreshAdminTasksBtn">Refresh</button>
+            </div>
+          </div>
+          <div id="adminTasksContainer" class="portal-table-wrap">
+            <p class="portal-muted">Loading practice tasks...</p>
+          </div>
+        </div>
+
+        <hr class="portal-divider">
+
+        <!-- Admin Create Task Form -->
+        <div id="adminCreateTaskCard">
+          <h3 class="service-title">Create Task</h3>
+          <p class="portal-muted">Leave assignee set to &ldquo;Leave in open pool&rdquo; so employees can claim the task themselves.</p>
+          <form id="createTaskForm" class="portal-form-grid">
+            <div class="portal-field">
+              <label for="createTaskTitle">Task Title</label>
+              <input id="createTaskTitle" type="text" class="form-control" maxlength="160" required placeholder="e.g. GSTR-3B Monthly Return">
+            </div>
+            <div class="portal-field">
+              <label for="createTaskClientId">Client</label>
+              <select id="createTaskClientId" class="form-control" required>
+                <option value="">Select client...</option>
+              </select>
+            </div>
+            <div class="portal-field">
+              <label for="createTaskAssigneeId">Assignee</label>
+              <select id="createTaskAssigneeId" class="form-control">
+                <option value="">Leave in open pool</option>
+              </select>
+            </div>
+            <div class="portal-field">
+              <label for="createTaskDeadline">Deadline</label>
+              <input id="createTaskDeadline" type="date" class="form-control" required>
+            </div>
+            <div class="portal-field">
+              <label for="createTaskAmount">Fee Amount (INR)</label>
+              <input id="createTaskAmount" type="number" class="form-control" step="0.01" min="0" value="0.00" required>
+            </div>
+            <div class="portal-field portal-field--wide">
+              <label for="createTaskDescription">Description / Statutory Scope</label>
+              <textarea id="createTaskDescription" class="form-control" rows="2" maxlength="1200" placeholder="Optional filing instructions"></textarea>
+            </div>
+            <div class="portal-field--wide">
+              <button type="submit" class="btn btn-primary btn-sm" id="createTaskSubmitBtn">Create Task</button>
+            </div>
+          </form>
+        </div>
+
+        <hr class="portal-divider">
+
+        <!-- Admin Team Management -->
+        <div id="adminTeamCard">
+          <div class="portal-panel-head">
+            <div>
+              <h3 class="service-title">Team Management</h3>
+              <p class="portal-muted">Add staff members, enable or disable accounts immediately, and reset passwords.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshTeamBtn">Refresh Team</button>
+          </div>
+          <div id="teamUsersContainer" class="portal-table-wrap">
+            <p class="portal-muted">Loading team roster...</p>
+          </div>
+
+          <h4 class="service-title" style="margin-top:1.25rem;">Add Staff Member</h4>
+          <form id="createStaffUserForm" class="portal-form-grid">
+            <div class="portal-field">
+              <label for="newStaffUsername">Username</label>
+              <input id="newStaffUsername" type="text" class="form-control" pattern="[A-Za-z0-9._@-]{3,80}" minlength="3" maxlength="80" required placeholder="associate.name">
+            </div>
+            <div class="portal-field">
+              <label for="newStaffFullName">Full Name</label>
+              <input id="newStaffFullName" type="text" class="form-control" maxlength="120" required placeholder="Staff Full Name">
+            </div>
+            <div class="portal-field">
+              <label for="newStaffRole">Role</label>
+              <select id="newStaffRole" class="form-control" required>
+                <option value="EMPLOYEE">EMPLOYEE</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+            <div class="portal-field">
+              <label for="newStaffPassword">Initial Password (min 12 chars)</label>
+              <input id="newStaffPassword" type="password" class="form-control" minlength="12" maxlength="128" required autocomplete="new-password">
+            </div>
+            <div class="portal-field--wide">
+              <button type="submit" class="btn btn-primary btn-sm" id="createStaffSubmitBtn">Create Staff User</button>
+            </div>
+          </form>
+        </div>
       </section>
 
       <!-- Verified Client Self-Service Workspace -->
-      <section class="booking-card" sec:authorize="hasRole('CLIENT')" aria-labelledby="portalClientHeading" id="portalClientSection" style="margin-top:1.5rem;">
+      <section class="booking-card portal-panel" sec:authorize="hasRole('CLIENT')" aria-labelledby="portalClientHeading" id="portalClientSection">
         <h2 class="service-title" id="portalClientHeading">Client Fiduciary Workspace</h2>
         <p class="service-desc">
           View your active tax/audit engagements, tax invoices, and encrypted documents retained under Section 44AA.
@@ -81,6 +224,25 @@
           <button type="button" class="btn btn-secondary btn-sm" data-portal-fetch="my-docs" data-endpoint="/api/portal/my/documents" data-target="portalClientOutput">My Vault Documents</button>
         </div>
         <div id="portalClientOutput" class="service-desc" style="margin-top:0.75rem;"></div>
+      </section>
+
+      <!-- Authenticated Self-Service Password Rotation -->
+      <section class="booking-card portal-panel" sec:authorize="isAuthenticated()" aria-labelledby="accountPasswordHeading" id="accountPasswordCard">
+        <h2 class="service-title" id="accountPasswordHeading">Account Password</h2>
+        <p class="service-desc">Rotate your portal password (minimum 12 characters).</p>
+        <form id="changePasswordForm" class="portal-form-grid">
+          <div class="portal-field">
+            <label for="currentPasswordInput">Current Password</label>
+            <input id="currentPasswordInput" type="password" class="form-control" required autocomplete="current-password">
+          </div>
+          <div class="portal-field">
+            <label for="newPasswordInput">New Password</label>
+            <input id="newPasswordInput" type="password" class="form-control" minlength="12" maxlength="128" required autocomplete="new-password">
+          </div>
+          <div class="portal-field--wide">
+            <button type="submit" class="btn btn-secondary btn-sm" id="changePasswordSubmitBtn">Update Password</button>
+          </div>
+        </form>
       </section>
     </div>
   </main>

@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller for portal tasks and client records under {@code /api/portal/**}.
+ * REST controller for portal tasks, open pool claiming/releasing, assignment, and client records
+ * under {@code /api/portal/**}.
  */
 @RestController
 @RequestMapping("/api/portal")
@@ -32,6 +33,11 @@ public class TaskController {
         return ResponseEntity.ok(taskService.getTasksForCurrentUser(authentication));
     }
 
+    @GetMapping("/tasks/open")
+    public ResponseEntity<List<?>> getOpenTasks(Authentication authentication) {
+        return ResponseEntity.ok(taskService.getOpenPoolTasks(authentication));
+    }
+
     @GetMapping("/tasks/{id}")
     public ResponseEntity<Object> getTask(@PathVariable Long id, Authentication authentication) {
         return ResponseEntity.ok(taskService.getTaskByIdForCurrentUser(id, authentication));
@@ -41,6 +47,25 @@ public class TaskController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<AdminTaskDto> createTask(@Valid @RequestBody CreateTaskRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(taskService.createTask(request));
+    }
+
+    @PostMapping("/tasks/{id}/claim")
+    public ResponseEntity<EmployeeTaskDto> claimTask(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(taskService.claimTask(id, authentication));
+    }
+
+    @PostMapping("/tasks/{id}/release")
+    public ResponseEntity<EmployeeTaskDto> releaseTask(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(taskService.releaseTask(id, authentication));
+    }
+
+    @PatchMapping("/tasks/{id}/assignee")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<AdminTaskDto> updateTaskAssignee(
+        @PathVariable Long id,
+        @RequestBody(required = false) UpdateTaskAssigneeRequest request
+    ) {
+        return ResponseEntity.ok(taskService.updateTaskAssignee(id, request));
     }
 
     @PatchMapping("/tasks/{id}/status")

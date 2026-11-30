@@ -10,6 +10,7 @@ import java.time.LocalDate;
 
 /**
  * Request payload for creating a client engagement task (admin-only).
+ * When {@code assignedToId} is omitted ({@code null}), the task enters the open pool.
  */
 public record CreateTaskRequest(
     @NotBlank(message = "Task title is required")
@@ -25,7 +26,6 @@ public record CreateTaskRequest(
     @NotNull(message = "clientId is required")
     Long clientId,
 
-    @NotNull(message = "assignedToId is required")
     Long assignedToId,
 
     @DecimalMin(value = "0.00", inclusive = true, message = "Amount must be >= 0")

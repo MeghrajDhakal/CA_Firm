@@ -14,12 +14,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
- * Scoped exception handler for {@link TaskController} and {@link PracticeController},
- * leaving Spring Security exceptions unhandled so {@code ExceptionTranslationFilter}
- * returns {@code 401}/{@code 403} JSON responses.
+ * Scoped exception handler for portal controllers, leaving Spring Security exceptions unhandled
+ * so {@code ExceptionTranslationFilter} returns {@code 401}/{@code 403} JSON responses.
  */
 @RestControllerAdvice(assignableTypes = {
     TaskController.class,
+    UserController.class,
     PracticeController.class,
     ClientPortalController.class
 })
@@ -28,6 +28,11 @@ public class PortalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException ex) {
         return errorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
+        return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

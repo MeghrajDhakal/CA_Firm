@@ -6,6 +6,7 @@ import java.time.LocalDate;
 
 /**
  * Full engagement task view exposed exclusively to {@code ROLE_ADMIN}.
+ * Null-safe on {@code assignedToId} and {@code assignedToName} for open-pool tasks.
  */
 public record AdminTaskDto(
     Long id,
@@ -25,6 +26,7 @@ public record AdminTaskDto(
 ) {
 
     public static AdminTaskDto from(Task task) {
+        User assignee = task.getAssignedTo();
         return new AdminTaskDto(
             task.getId(),
             task.getTitle(),
@@ -33,8 +35,8 @@ public record AdminTaskDto(
             task.getDeadline(),
             task.getClient().getId(),
             task.getClient().getName(),
-            task.getAssignedTo().getId(),
-            task.getAssignedTo().getFullName(),
+            assignee != null ? assignee.getId() : null,
+            assignee != null ? assignee.getFullName() : null,
             task.getAmount(),
             task.getBillingStatus(),
             task.getInvoiceNumber(),

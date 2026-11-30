@@ -1,78 +1,828 @@
 (function () {
   'use strict';
 
-  function getCsrfToken() {
-    const meta = document.querySelector('meta[name="_csrf"]');
-    if (meta && meta.content) return meta.content;
-    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
+  var TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'UNDER_REVIEW', 'COMPLETED'];
+  var state = {
+    adminTasks: [],
+    adminUsers: [],
+    adminClients: []
+  };
+
+  function getCsrfHeaders() {
+    var tokenMeta = document.querySelector('meta[name="_csrf"]');
+    var headerMeta = document.querySelector('meta[name="_csrf_header"]');
+    var headers = {};
+    if (tokenMeta && headerMeta) {
+      headers[headerMeta.getAttribute('content')] = tokenMeta.getAttribute('content');
+    }
+    return headers;
   }
 
-  function getCsrfHeader() {
-    const meta = document.querySelector('meta[name="_csrf_header"]');
-    return (meta && meta.content) ? meta.content : 'X-XSRF-TOKEN';
+  function showBanner(message, type) {
+    var banner = document.getElementById('portalAlertBanner');
+    var textEl = document.getElementById('portalAlertText');
+    if (!banner || !textEl) {
+      return;
+    }
+    banner.classList.remove('portal-alert--error', 'portal-alert--success');
+    banner.classList.add(type === 'error' ? 'portal-alert--error' : 'portal-alert--success');
+    textEl.textContent = message || '';
+    banner.hidden = false;
+  }
+
+  function hideBanner() {
+    var banner = document.getElementById('portalAlertBanner');
+    if (banner) {
+      banner.hidden = true;
+    }
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined && text !== null) {
+      node.textContent = String(text);
+    }
+    return node;
   }
 
   async function portalFetchJson(url, options) {
-    const opts = Object.assign({ credentials: 'same-origin' }, options || {});
-    const headers = Object.assign({}, opts.headers || {});
-    const method = (opts.method || 'GET').toUpperCase();
-    if (method !== 'GET' && method !== 'HEAD') {
-      const token = getCsrfToken();
-      if (token) {
-        headers[getCsrfHeader()] = token;
+    var opts = Object.assign({ credentials: 'same-origin' }, options || {});
+    opts.headers = Object.assign(
+      { 'Accept': 'application/json' },
+      getCsrfHeaders(),
+      opts.headers || {}
+    );
+    var response = await fetch(url, opts);
+    var rawText = await response.text();
+    var payload = null;
+    if (rawText) {
+      try {
+        payload = JSON.parse(rawText);
+      } catch (_ignored) {
+        payload = null;
       }
     }
-    opts.headers = headers;
-    const response = await fetch(url, opts);
     if (!response.ok) {
-      throw new Error('Request failed: HTTP ' + response.status);
+      var message = (payload && payload.error) ? payload.error : ('Request failed: HTTP ' + response.status);
+      var error = new Error(message);
+      error.status = response.status;
+      error.payload = payload;
+      throw error;
     }
-    return response.json();
+    return payload;
   }
 
-  function renderPre(targetId, data) {
-    const el = document.getElementById(targetId);
-    if (!el) return;
-    el.textContent = '';
-    const pre = document.createElement('pre');
-    pre.style.overflowX = 'auto';
-    pre.style.fontSize = '0.8rem';
-    pre.textContent = JSON.stringify(data, null, 2);
-    el.appendChild(pre);
+  function renderDiagnosticResult(targetEl, data) {
+    if (!targetEl) {
+      return;
+    }
+    clearNode(targetEl);
+    var pre = el('pre', 'portal-pre', JSON.stringify(data, null, 2));
+    targetEl.appendChild(pre);
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-portal-fetch]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const endpoint = btn.getAttribute('data-endpoint');
-        const targetId = btn.getAttribute('data-target');
-        if (!endpoint || !targetId) return;
+  function buildEmptyState(text) {
+    return el('div', 'portal-empty', text);
+  }
+
+  function buildBadge(text, variant) {
+    var cls = 'portal-badge';
+    if (variant) {
+      cls += ' portal-badge--' + variant;
+    }
+    return el('span', cls, text);
+  }
+
+  function buildStatusSelect(currentStatus, onChange) {
+    var select = el('select', 'form-control');
+    select.setAttribute('aria-label', 'Task workflow status');
+    TASK_STATUSES.forEach(function (statusValue) {
+      var option = el('option', null, statusValue);
+      option.value = statusValue;
+      if (statusValue === currentStatus) {
+        option.selected = true;
+      }
+      select.appendChild(option);
+    });
+    select.addEventListener('change', function () {
+      onChange(select.value);
+    });
+    return select;
+  }
+
+  function renderEmployeeOpenPool(tasks) {
+    var container = document.getElementById('openPoolContainer');
+    if (!container) {
+      return;
+    }
+    clearNode(container);
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      container.appendChild(buildEmptyState('No unassigned tasks are currently in the open pool.'));
+      return;
+    }
+
+    var table = el('table', 'portal-table');
+    var thead = el('thead');
+    var headRow = el('tr');
+    ['Deadline', 'Client', 'Task', 'Status', 'Action'].forEach(function (heading) {
+      headRow.appendChild(el('th', null, heading));
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = el('tbody');
+    tasks.forEach(function (task) {
+      var tr = el('tr', 'open-pool-row');
+      tr.appendChild(el('td', null, task.deadline || '—'));
+      tr.appendChild(el('td', null, task.clientName || '—'));
+
+      var titleTd = el('td');
+      titleTd.appendChild(el('strong', null, task.title || 'Untitled'));
+      if (task.description) {
+        titleTd.appendChild(el('div', 'portal-muted', task.description));
+      }
+      tr.appendChild(titleTd);
+
+      var statusTd = el('td');
+      statusTd.appendChild(buildBadge(task.status || 'PENDING', 'open'));
+      tr.appendChild(statusTd);
+
+      var actionTd = el('td');
+      var claimBtn = el('button', 'btn btn-primary btn-sm', 'Take this task');
+      claimBtn.type = 'button';
+      claimBtn.setAttribute('data-claim-task-id', String(task.id));
+      claimBtn.addEventListener('click', function () {
+        handleClaimTask(task.id, claimBtn);
+      });
+      actionTd.appendChild(claimBtn);
+      tr.appendChild(actionTd);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  }
+
+  function renderEmployeeMyTasks(tasks) {
+    var container = document.getElementById('myTasksContainer');
+    if (!container) {
+      return;
+    }
+    clearNode(container);
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      container.appendChild(buildEmptyState('You have no assigned tasks right now. Claim a task from the Open Work Pool above.'));
+      return;
+    }
+
+    var table = el('table', 'portal-table');
+    var thead = el('thead');
+    var headRow = el('tr');
+    ['Deadline', 'Client', 'Task', 'Status', 'Actions'].forEach(function (heading) {
+      headRow.appendChild(el('th', null, heading));
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = el('tbody');
+    tasks.forEach(function (task) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, task.deadline || '—'));
+      tr.appendChild(el('td', null, task.clientName || '—'));
+
+      var titleTd = el('td');
+      titleTd.appendChild(el('strong', null, task.title || 'Untitled'));
+      if (task.description) {
+        titleTd.appendChild(el('div', 'portal-muted', task.description));
+      }
+      tr.appendChild(titleTd);
+
+      var statusTd = el('td');
+      var select = buildStatusSelect(task.status, function (nextStatus) {
+        handleEmployeeStatusChange(task.id, nextStatus);
+      });
+      statusTd.appendChild(select);
+      tr.appendChild(statusTd);
+
+      var actionTd = el('td');
+      if (task.status === 'PENDING') {
+        var releaseBtn = el('button', 'btn btn-secondary btn-sm', 'Return to pool');
+        releaseBtn.type = 'button';
+        releaseBtn.setAttribute('data-release-task-id', String(task.id));
+        releaseBtn.addEventListener('click', function () {
+          handleReleaseTask(task.id, releaseBtn);
+        });
+        actionTd.appendChild(releaseBtn);
+      } else {
+        actionTd.appendChild(el('span', 'portal-muted', 'In workflow'));
+      }
+      tr.appendChild(actionTd);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  }
+
+  async function refreshEmployeeWorkspace() {
+    var openContainer = document.getElementById('openPoolContainer');
+    var myContainer = document.getElementById('myTasksContainer');
+    if (!openContainer || !myContainer) {
+      return;
+    }
+    try {
+      var results = await Promise.all([
+        portalFetchJson('/api/portal/tasks/open'),
+        portalFetchJson('/api/portal/tasks')
+      ]);
+      renderEmployeeOpenPool(results[0]);
+      renderEmployeeMyTasks(results[1]);
+    } catch (err) {
+      showBanner(err.message, 'error');
+    }
+  }
+
+  async function handleClaimTask(taskId, button) {
+    hideBanner();
+    button.disabled = true;
+    try {
+      var claimed = await portalFetchJson('/api/portal/tasks/' + encodeURIComponent(taskId) + '/claim', {
+        method: 'POST'
+      });
+      showBanner('Claimed "' + (claimed.title || ('Task #' + taskId)) + '" into your queue.', 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      button.disabled = false;
+      await refreshEmployeeWorkspace();
+    }
+  }
+
+  async function handleReleaseTask(taskId, button) {
+    hideBanner();
+    button.disabled = true;
+    try {
+      var released = await portalFetchJson('/api/portal/tasks/' + encodeURIComponent(taskId) + '/release', {
+        method: 'POST'
+      });
+      showBanner('Returned "' + (released.title || ('Task #' + taskId)) + '" to the open pool.', 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      button.disabled = false;
+      await refreshEmployeeWorkspace();
+    }
+  }
+
+  async function handleEmployeeStatusChange(taskId, nextStatus) {
+    hideBanner();
+    try {
+      await portalFetchJson('/api/portal/tasks/' + encodeURIComponent(taskId) + '/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      showBanner('Updated task #' + taskId + ' to ' + nextStatus + '.', 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      await refreshEmployeeWorkspace();
+    }
+  }
+
+  function populateClientSelect(clients) {
+    var select = document.getElementById('createTaskClientId');
+    if (!select) {
+      return;
+    }
+    var currentVal = select.value;
+    clearNode(select);
+    select.appendChild(el('option', null, 'Select client...'));
+    clients.forEach(function (client) {
+      var option = el('option', null, client.name + (client.officeHub ? ' (' + client.officeHub + ')' : ''));
+      option.value = String(client.id);
+      if (String(client.id) === currentVal) {
+        option.selected = true;
+      }
+      select.appendChild(option);
+    });
+  }
+
+  function buildAssigneeOptions(selectEl, selectedUserId, currentAssignedName) {
+    clearNode(selectEl);
+    var poolOption = el('option', null, 'Leave in open pool');
+    poolOption.value = '';
+    if (selectedUserId === null || selectedUserId === undefined || selectedUserId === '') {
+      poolOption.selected = true;
+    }
+    selectEl.appendChild(poolOption);
+
+    var foundSelected = (selectedUserId === null || selectedUserId === undefined || selectedUserId === '');
+    state.adminUsers.forEach(function (user) {
+      if (!user.enabled && String(user.id) !== String(selectedUserId)) {
+        return;
+      }
+      var label = user.fullName + ' (' + user.username + ')';
+      if (!user.enabled) {
+        label += ' [disabled]';
+      }
+      var option = el('option', null, label);
+      option.value = String(user.id);
+      if (String(user.id) === String(selectedUserId)) {
+        option.selected = true;
+        foundSelected = true;
+      }
+      selectEl.appendChild(option);
+    });
+
+    if (!foundSelected && selectedUserId) {
+      var fallback = el('option', null, (currentAssignedName || ('User #' + selectedUserId)) + ' [unavailable]');
+      fallback.value = String(selectedUserId);
+      fallback.selected = true;
+      selectEl.appendChild(fallback);
+    }
+  }
+
+  function populateCreateTaskAssignees() {
+    var select = document.getElementById('createTaskAssigneeId');
+    if (!select) {
+      return;
+    }
+    buildAssigneeOptions(select, select.value || '', null);
+  }
+
+  function filterAdminTasks(tasks, filterValue) {
+    if (filterValue === 'OPEN_POOL') {
+      return tasks.filter(function (t) {
+        return t.assignedToId === null && t.status !== 'COMPLETED';
+      });
+    }
+    if (filterValue === 'ASSIGNED') {
+      return tasks.filter(function (t) {
+        return t.assignedToId !== null;
+      });
+    }
+    if (filterValue === 'COMPLETED') {
+      return tasks.filter(function (t) {
+        return t.status === 'COMPLETED';
+      });
+    }
+    return tasks;
+  }
+
+  function renderAdminTasks() {
+    var container = document.getElementById('adminTasksContainer');
+    var filterEl = document.getElementById('adminTasksFilter');
+    if (!container) {
+      return;
+    }
+    var filterValue = filterEl ? filterEl.value : 'ALL';
+    var filtered = filterAdminTasks(state.adminTasks, filterValue);
+
+    clearNode(container);
+    if (filtered.length === 0) {
+      container.appendChild(buildEmptyState('No tasks match the selected filter.'));
+      return;
+    }
+
+    var table = el('table', 'portal-table');
+    var thead = el('thead');
+    var headRow = el('tr');
+    ['Deadline', 'Client', 'Task', 'Status', 'Assignee', 'Billing', 'Action'].forEach(function (heading) {
+      headRow.appendChild(el('th', null, heading));
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = el('tbody');
+    tbody.id = 'adminTasksBody';
+    filtered.forEach(function (task) {
+      var isPool = task.assignedToId === null && task.status !== 'COMPLETED';
+      var tr = el('tr', isPool ? 'open-pool-row' : null);
+
+      tr.appendChild(el('td', null, task.deadline || '—'));
+      tr.appendChild(el('td', null, task.clientName || '—'));
+
+      var titleTd = el('td');
+      titleTd.appendChild(el('strong', null, task.title || 'Untitled'));
+      if (isPool) {
+        titleTd.appendChild(document.createTextNode(' '));
+        titleTd.appendChild(buildBadge('Open pool', 'open'));
+      }
+      if (task.description) {
+        titleTd.appendChild(el('div', 'portal-muted', task.description));
+      }
+      tr.appendChild(titleTd);
+
+      var statusTd = el('td');
+      statusTd.appendChild(buildStatusSelect(task.status, function (nextStatus) {
+        handleAdminStatusUpdate(task.id, nextStatus);
+      }));
+      tr.appendChild(statusTd);
+
+      var assigneeTd = el('td');
+      var assigneeSelect = el('select', 'form-control');
+      assigneeSelect.setAttribute('aria-label', 'Assignee for task ' + task.id);
+      buildAssigneeOptions(assigneeSelect, task.assignedToId, task.assignedToName);
+      assigneeTd.appendChild(assigneeSelect);
+      tr.appendChild(assigneeTd);
+
+      var billingTd = el('td');
+      var amountText = task.amount !== null && task.amount !== undefined
+        ? 'INR ' + Number(task.amount).toFixed(2)
+        : '—';
+      billingTd.appendChild(el('div', null, amountText));
+      if (task.billingStatus) {
+        billingTd.appendChild(buildBadge(task.billingStatus));
+      }
+      tr.appendChild(billingTd);
+
+      var actionTd = el('td');
+      var saveBtn = el('button', 'btn btn-secondary btn-sm', 'Save');
+      saveBtn.type = 'button';
+      saveBtn.addEventListener('click', function () {
+        var rawVal = assigneeSelect.value;
+        var nextId = rawVal === '' ? null : Number(rawVal);
+        handleAdminAssigneeSave(task.id, nextId, saveBtn);
+      });
+      actionTd.appendChild(saveBtn);
+      tr.appendChild(actionTd);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  }
+
+  function renderAdminUsers() {
+    var container = document.getElementById('teamUsersContainer');
+    if (!container) {
+      return;
+    }
+    clearNode(container);
+    if (!Array.isArray(state.adminUsers) || state.adminUsers.length === 0) {
+      container.appendChild(buildEmptyState('No staff accounts found.'));
+      return;
+    }
+
+    var table = el('table', 'portal-table');
+    var thead = el('thead');
+    var headRow = el('tr');
+    ['Username', 'Full Name', 'Role', 'Open Tasks', 'Status', 'MFA', 'Actions'].forEach(function (heading) {
+      headRow.appendChild(el('th', null, heading));
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = el('tbody');
+    tbody.id = 'teamUsersBody';
+    state.adminUsers.forEach(function (user) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, user.username));
+      tr.appendChild(el('td', null, user.fullName));
+      tr.appendChild(el('td', null, user.role));
+      tr.appendChild(el('td', null, String(user.openTaskCount || 0)));
+
+      var statusTd = el('td');
+      statusTd.appendChild(buildBadge(user.enabled ? 'Enabled' : 'Disabled', user.enabled ? 'ok' : 'disabled'));
+      tr.appendChild(statusTd);
+
+      var mfaTd = el('td');
+      mfaTd.appendChild(buildBadge(user.mfaEnabled ? 'Enrolled' : 'Pending setup', user.mfaEnabled ? 'ok' : 'open'));
+      tr.appendChild(mfaTd);
+
+      var actionTd = el('td');
+      var actionWrap = el('div', 'portal-inline-actions');
+
+      var toggleBtn = el('button', 'btn btn-secondary btn-sm', user.enabled ? 'Disable' : 'Enable');
+      toggleBtn.type = 'button';
+      toggleBtn.setAttribute('data-toggle-user-id', String(user.id));
+      toggleBtn.addEventListener('click', function () {
+        handleToggleUserEnabled(user, toggleBtn);
+      });
+      actionWrap.appendChild(toggleBtn);
+
+      var resetBtn = el('button', 'btn btn-secondary btn-sm', 'Reset Password');
+      resetBtn.type = 'button';
+      actionWrap.appendChild(resetBtn);
+
+      var resetPanel = el('div', 'portal-inline-actions');
+      resetPanel.hidden = true;
+      var pwInput = el('input', 'form-control');
+      pwInput.type = 'password';
+      pwInput.placeholder = 'Min 12 chars';
+      pwInput.minLength = 12;
+      var pwSaveBtn = el('button', 'btn btn-primary btn-sm', 'Save PW');
+      pwSaveBtn.type = 'button';
+      pwSaveBtn.addEventListener('click', function () {
+        handleAdminResetPassword(user, pwInput, pwSaveBtn, resetPanel);
+      });
+      resetPanel.appendChild(pwInput);
+      resetPanel.appendChild(pwSaveBtn);
+
+      resetBtn.addEventListener('click', function () {
+        resetPanel.hidden = !resetPanel.hidden;
+        if (!resetPanel.hidden) {
+          pwInput.focus();
+        }
+      });
+
+      actionTd.appendChild(actionWrap);
+      actionTd.appendChild(resetPanel);
+      tr.appendChild(actionTd);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  }
+
+  async function refreshAdminWorkspace() {
+    var adminTasksEl = document.getElementById('adminTasksContainer');
+    if (!adminTasksEl) {
+      return;
+    }
+    try {
+      var results = await Promise.all([
+        portalFetchJson('/api/portal/tasks'),
+        portalFetchJson('/api/portal/users'),
+        portalFetchJson('/api/portal/clients')
+      ]);
+      state.adminTasks = Array.isArray(results[0]) ? results[0] : [];
+      state.adminUsers = Array.isArray(results[1]) ? results[1] : [];
+      state.adminClients = Array.isArray(results[2]) ? results[2] : [];
+
+      renderAdminUsers();
+      populateClientSelect(state.adminClients);
+      populateCreateTaskAssignees();
+      renderAdminTasks();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    }
+  }
+
+  async function handleAdminAssigneeSave(taskId, assigneeId, button) {
+    hideBanner();
+    button.disabled = true;
+    try {
+      var updated = await portalFetchJson('/api/portal/tasks/' + encodeURIComponent(taskId) + '/assignee', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assigneeId: assigneeId })
+      });
+      var label = updated.assignedToName ? ('assigned to ' + updated.assignedToName) : 'moved to open pool';
+      showBanner('Task "' + updated.title + '" ' + label + '.', 'success');
+      await refreshAdminWorkspace();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function handleAdminStatusUpdate(taskId, nextStatus) {
+    hideBanner();
+    try {
+      await portalFetchJson('/api/portal/tasks/' + encodeURIComponent(taskId) + '/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      showBanner('Updated task #' + taskId + ' to ' + nextStatus + '.', 'success');
+      await refreshAdminWorkspace();
+    } catch (err) {
+      showBanner(err.message, 'error');
+      await refreshAdminWorkspace();
+    }
+  }
+
+  async function handleToggleUserEnabled(user, button) {
+    hideBanner();
+    var targetEnabled = !user.enabled;
+    button.disabled = true;
+    try {
+      var updated = await portalFetchJson('/api/portal/users/' + encodeURIComponent(user.id) + '/enabled', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: targetEnabled })
+      });
+      var note = 'Updated ' + updated.username + ' -> ' + (updated.enabled ? 'Enabled' : 'Disabled') + '.';
+      if (!updated.enabled && updated.openTaskCount > 0) {
+        note += ' Warning: ' + updated.openTaskCount + ' uncompleted task(s) remain assigned to this user until reassigned.';
+      }
+      showBanner(note, 'success');
+      await refreshAdminWorkspace();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function handleAdminResetPassword(user, pwInput, button, resetPanel) {
+    hideBanner();
+    var newPassword = pwInput.value || '';
+    button.disabled = true;
+    try {
+      await portalFetchJson('/api/portal/users/' + encodeURIComponent(user.id) + '/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: newPassword })
+      });
+      pwInput.value = '';
+      resetPanel.hidden = true;
+      showBanner('Password updated for ' + user.username + '.', 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function wireCreateTaskForm() {
+    var form = document.getElementById('createTaskForm');
+    if (!form) {
+      return;
+    }
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      hideBanner();
+      var clientIdVal = document.getElementById('createTaskClientId').value;
+      var assigneeVal = document.getElementById('createTaskAssigneeId').value;
+      var submitBtn = document.getElementById('createTaskSubmitBtn');
+      submitBtn.disabled = true;
+      try {
+        var created = await portalFetchJson('/api/portal/tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: document.getElementById('createTaskTitle').value.trim(),
+            description: document.getElementById('createTaskDescription').value.trim(),
+            status: 'PENDING',
+            deadline: document.getElementById('createTaskDeadline').value,
+            clientId: clientIdVal ? Number(clientIdVal) : null,
+            assignedToId: assigneeVal ? Number(assigneeVal) : null,
+            amount: document.getElementById('createTaskAmount').value || '0.00'
+          })
+        });
+        form.reset();
+        document.getElementById('createTaskAmount').value = '0.00';
+        var dest = created.assignedToName ? ('assigned to ' + created.assignedToName) : 'placed in open pool';
+        showBanner('Created task "' + created.title + '" (' + dest + ').', 'success');
+        await refreshAdminWorkspace();
+      } catch (err) {
+        showBanner(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
+  function wireCreateStaffUserForm() {
+    var form = document.getElementById('createStaffUserForm');
+    if (!form) {
+      return;
+    }
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      hideBanner();
+      var submitBtn = document.getElementById('createStaffSubmitBtn');
+      submitBtn.disabled = true;
+      try {
+        var created = await portalFetchJson('/api/portal/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('newStaffUsername').value.trim(),
+            fullName: document.getElementById('newStaffFullName').value.trim(),
+            role: document.getElementById('newStaffRole').value,
+            password: document.getElementById('newStaffPassword').value
+          })
+        });
+        form.reset();
+        showBanner('Created user ' + created.username + ' (' + created.role + '). Mandatory MFA setup will run at first sign-in.', 'success');
+        await refreshAdminWorkspace();
+      } catch (err) {
+        showBanner(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
+  function wireChangeOwnPasswordForm() {
+    var form = document.getElementById('changePasswordForm');
+    if (!form) {
+      return;
+    }
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      hideBanner();
+      var submitBtn = document.getElementById('changePasswordSubmitBtn');
+      submitBtn.disabled = true;
+      try {
+        await portalFetchJson('/api/portal/me/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            currentPassword: document.getElementById('currentPasswordInput').value,
+            newPassword: document.getElementById('newPasswordInput').value
+          })
+        });
+        form.reset();
+        showBanner('Your password has been updated.', 'success');
+      } catch (err) {
+        showBanner(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
+  function wireDiagnosticButtons() {
+    document.querySelectorAll('[data-portal-fetch]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        var endpoint = button.getAttribute('data-endpoint');
+        var targetId = button.getAttribute('data-target');
+        var targetEl = document.getElementById(targetId);
+        if (!endpoint || !targetEl) {
+          return;
+        }
+        targetEl.textContent = 'Loading...';
         try {
-          const data = await portalFetchJson(endpoint);
-          renderPre(targetId, data);
+          var data = await portalFetchJson(endpoint);
+          renderDiagnosticResult(targetEl, data);
         } catch (err) {
-          renderPre(targetId, { error: err.message });
+          targetEl.textContent = err.message;
         }
       });
     });
 
-    document.querySelectorAll('[data-portal-post]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const endpoint = btn.getAttribute('data-portal-post');
-        const targetId = btn.getAttribute('data-target');
-        if (!endpoint || !targetId) return;
+    document.querySelectorAll('[data-portal-post]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        var endpoint = button.getAttribute('data-portal-post');
+        var targetId = button.getAttribute('data-target');
+        var targetEl = document.getElementById(targetId);
+        if (!endpoint || !targetEl) {
+          return;
+        }
+        targetEl.textContent = 'Submitting...';
         try {
-          const data = await portalFetchJson(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}'
-          });
-          renderPre(targetId, data);
+          var data = await portalFetchJson(endpoint, { method: 'POST' });
+          renderDiagnosticResult(targetEl, data);
         } catch (err) {
-          renderPre(targetId, { error: err.message });
+          targetEl.textContent = err.message;
         }
       });
     });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var alertClose = document.getElementById('portalAlertClose');
+    if (alertClose) {
+      alertClose.addEventListener('click', hideBanner);
+    }
+
+    var refreshOpenBtn = document.getElementById('refreshOpenPoolBtn');
+    if (refreshOpenBtn) {
+      refreshOpenBtn.addEventListener('click', refreshEmployeeWorkspace);
+    }
+    var refreshMyBtn = document.getElementById('refreshMyTasksBtn');
+    if (refreshMyBtn) {
+      refreshMyBtn.addEventListener('click', refreshEmployeeWorkspace);
+    }
+
+    var adminFilter = document.getElementById('adminTasksFilter');
+    if (adminFilter) {
+      adminFilter.addEventListener('change', renderAdminTasks);
+    }
+    var refreshAdminBtn = document.getElementById('refreshAdminTasksBtn');
+    if (refreshAdminBtn) {
+      refreshAdminBtn.addEventListener('click', refreshAdminWorkspace);
+    }
+    var refreshTeamBtn = document.getElementById('refreshTeamBtn');
+    if (refreshTeamBtn) {
+      refreshTeamBtn.addEventListener('click', refreshAdminWorkspace);
+    }
+
+    wireDiagnosticButtons();
+    wireCreateTaskForm();
+    wireCreateStaffUserForm();
+    wireChangeOwnPasswordForm();
+
+    if (document.getElementById('employeeTaskWorkspace')) {
+      refreshEmployeeWorkspace();
+    }
+    if (document.getElementById('adminTasksContainer')) {
+      refreshAdminWorkspace();
+    }
   });
 })();

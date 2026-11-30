@@ -45,8 +45,8 @@ public class Task {
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "assigned_to_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "assigned_to_id", nullable = true)
     private User assignedTo;
 
     @Column(name = "amount", precision = 12, scale = 2, nullable = false)

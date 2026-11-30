@@ -4,6 +4,7 @@ import com.dbhattarai.firm.security.AuditService;
 import com.dbhattarai.firm.security.FirmUserDetails;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service handling portal task and client workflows with strict RBAC and DTO isolation.
+ * Service handling portal task, open pool claims/releases, assignment, and client workflows
+ * with strict RBAC and DTO isolation.
  */
 @Service
 public class TaskService {
@@ -53,6 +55,24 @@ public class TaskService {
     }
 
     /**
+     * Lists unassigned, non-COMPLETED tasks ordered by deadline.
+     * Admins receive {@link AdminTaskDto}; employees receive restricted {@link EmployeeTaskDto}.
+     */
+    @Transactional(readOnly = true)
+    public List<?> getOpenPoolTasks(Authentication authentication) {
+        Actor actor = resolveActor(authentication);
+        List<Task> poolTasks = taskRepository.findByAssignedToIsNullAndStatusNotOrderByDeadlineAsc(TaskStatus.COMPLETED);
+        if (actor.isAdmin()) {
+            return poolTasks.stream()
+                .map(AdminTaskDto::from)
+                .toList();
+        }
+        return poolTasks.stream()
+            .map(EmployeeTaskDto::from)
+            .toList();
+    }
+
+    /**
      * Fetches a single task for the authenticated user, enforcing ownership for employees.
      */
     @Transactional(readOnly = true)
@@ -69,7 +89,8 @@ public class TaskService {
     }
 
     /**
-     * Creates a new engagement task (admin-only), validating non-negative BigDecimal amount.
+     * Creates a new engagement task (admin-only), validating non-negative BigDecimal amount
+     * and optional assignee (null places the task into the open pool).
      */
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
@@ -85,8 +106,9 @@ public class TaskService {
 
         Client client = clientRepository.findById(request.clientId())
             .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + request.clientId()));
-        User assignee = userRepository.findById(request.assignedToId())
-            .orElseThrow(() -> new ResourceNotFoundException("Assigned user not found: " + request.assignedToId()));
+        User assignee = request.assignedToId() != null
+            ? resolveEligibleAssignee(request.assignedToId())
+            : null;
 
         Task task = new Task();
         task.setTitle(cleanTitle);
@@ -105,6 +127,108 @@ public class TaskService {
             String.valueOf(saved.getId()),
             "SUCCESS",
             "Created engagement task for client " + client.getId()
+                + (assignee != null ? " assigned to " + assignee.getUsername() : " in open pool")
+        );
+        return AdminTaskDto.from(saved);
+    }
+
+    /**
+     * Atomically claims an open-pool task using a single conditional UPDATE query.
+     */
+    @Transactional
+    public EmployeeTaskDto claimTask(Long taskId, Authentication authentication) {
+        Actor actor = resolveActor(authentication);
+        User assignee = resolveEligibleAssignee(actor.userId());
+
+        int updated = taskRepository.claimOpenTask(taskId, assignee, TaskStatus.COMPLETED, Instant.now());
+        if (updated == 0) {
+            if (!taskRepository.existsById(taskId)) {
+                throw new ResourceNotFoundException("Task not found: " + taskId);
+            }
+            throw new ConflictException("Task is already taken by someone else");
+        }
+
+        Task claimed = taskRepository.findWithDetailsById(taskId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+        auditService.record(
+            "TASK_CLAIMED",
+            "TASK",
+            String.valueOf(taskId),
+            "SUCCESS",
+            "Claimed open-pool task as " + assignee.getUsername()
+        );
+        return EmployeeTaskDto.from(claimed);
+    }
+
+    /**
+     * Atomically returns the current assignee's PENDING task back to the open pool.
+     */
+    @Transactional
+    public EmployeeTaskDto releaseTask(Long taskId, Authentication authentication) {
+        Actor actor = resolveActor(authentication);
+        int updated = taskRepository.releaseTask(taskId, actor.userId(), TaskStatus.PENDING, Instant.now());
+        if (updated == 0) {
+            Task existing = taskRepository.findWithDetailsById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+            if (existing.getAssignedTo() == null || !existing.getAssignedTo().getId().equals(actor.userId())) {
+                throw new AccessDeniedException("Only the current assignee can release this task");
+            }
+            if (existing.getStatus() != TaskStatus.PENDING) {
+                throw new ConflictException("Task has already started; ask an admin to reassign");
+            }
+            throw new ConflictException("Task could not be released");
+        }
+
+        Task released = taskRepository.findWithDetailsById(taskId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+        auditService.record(
+            "TASK_RELEASED",
+            "TASK",
+            String.valueOf(taskId),
+            "SUCCESS",
+            "Returned PENDING task to open pool"
+        );
+        return EmployeeTaskDto.from(released);
+    }
+
+    /**
+     * Admin-only task assignment, reassignment, or unassignment back to the open pool.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public AdminTaskDto updateTaskAssignee(Long taskId, UpdateTaskAssigneeRequest request) {
+        Task task = taskRepository.findWithDetailsById(taskId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+
+        User previous = task.getAssignedTo();
+        String fromLabel = previous != null
+            ? previous.getUsername() + " (#" + previous.getId() + ")"
+            : "open pool";
+
+        Long nextAssigneeId = request != null ? request.assigneeId() : null;
+        if (nextAssigneeId == null) {
+            task.setAssignedTo(null);
+            Task saved = taskRepository.save(task);
+            auditService.record(
+                "TASK_UNASSIGNED",
+                "TASK",
+                String.valueOf(saved.getId()),
+                "SUCCESS",
+                fromLabel + " -> open pool"
+            );
+            return AdminTaskDto.from(saved);
+        }
+
+        User nextAssignee = resolveEligibleAssignee(nextAssigneeId);
+        task.setAssignedTo(nextAssignee);
+        Task saved = taskRepository.save(task);
+        String toLabel = nextAssignee.getUsername() + " (#" + nextAssignee.getId() + ")";
+        auditService.record(
+            "TASK_ASSIGNED",
+            "TASK",
+            String.valueOf(saved.getId()),
+            "SUCCESS",
+            fromLabel + " -> " + toLabel
         );
         return AdminTaskDto.from(saved);
     }
@@ -172,6 +296,26 @@ public class TaskService {
         return ClientDto.from(saved);
     }
 
+    /**
+     * Validates that an assignee exists, is enabled, and holds ROLE_EMPLOYEE or ROLE_ADMIN.
+     * Rejects disabled accounts, missing users, or ROLE_CLIENT accounts with HTTP 400.
+     */
+    public User resolveEligibleAssignee(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Assignee user ID is required");
+        }
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalArgumentException("Assignee user does not exist: " + userId));
+        if (!user.isEnabled()) {
+            throw new IllegalArgumentException("Cannot assign task to a disabled user");
+        }
+        String role = user.getRole() != null ? user.getRole().trim().toUpperCase() : "";
+        if (!"ROLE_EMPLOYEE".equals(role) && !"ROLE_ADMIN".equals(role)) {
+            throw new IllegalArgumentException("Assignee must hold ROLE_EMPLOYEE or ROLE_ADMIN");
+        }
+        return user;
+    }
+
     private void enforceTaskOwnership(Task task, Actor actor) {
         if (task.getAssignedTo() == null || !task.getAssignedTo().getId().equals(actor.userId())) {
             throw new AccessDeniedException("You are not authorized to access this task");
@@ -196,7 +340,7 @@ public class TaskService {
             userId = firmUser.getId();
         }
         if (userId == null) {
-            userId = userRepository.findByUsername(authentication.getName())
+            userId = userRepository.findByUsernameIgnoreCase(authentication.getName())
                 .map(User::getId)
                 .orElseThrow(() -> new AccessDeniedException("Authenticated user not found"));
         }
