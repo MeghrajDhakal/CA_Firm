@@ -1,9 +1,5 @@
 package com.dbhattarai.firm.practice;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import java.time.Instant;
 
 public record UdinDto(
