@@ -90,6 +90,28 @@ public class NotificationOutboxService {
         outboxRepository.save(entry);
     }
 
+    /**
+     * Queues an administrator security alert for distributed failed sign-in monitoring.
+     * Strictly excludes passwords, hashes, and client IP addresses.
+     */
+    @Transactional
+    public void enqueueSecurityAlert(String username) {
+        String cleanUser = username != null ? username.trim() : "unknown";
+        String summary = "Repeated failed sign-ins for " + cleanUser;
+        if (summary.length() > 180) {
+            summary = summary.substring(0, 177) + "...";
+        }
+        NotificationOutbox entry = new NotificationOutbox();
+        entry.setChannel("EMAIL");
+        entry.setRecipient(firmNotifyEmail);
+        entry.setSubject(summary);
+        entry.setPayload("SecurityMonitor=" + summary + " | Action=Review audit_events");
+        entry.setStatus("PENDING");
+        entry.setReferenceType("SECURITY_ALERT");
+        entry.setReferenceId(cleanUser.length() > 64 ? cleanUser.substring(0, 64) : cleanUser);
+        outboxRepository.save(entry);
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<OutboxDto> listRecent() {

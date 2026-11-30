@@ -20,7 +20,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Enforces immediate revocation for disabled users, session-version invalidation on credential/MFA
- * changes, mandatory temporary password rotation before MFA enrollment, and fail-closed TOTP MFA.
+ * changes, expired temporary passwords and expired first-time MFA enrollment deadlines, and the
+ * ordered MFA + password-change state machine (enrolled accounts always satisfy MFA first before
+ * changing a temporary password; brand-new un-enrolled accounts change their temporary password
+ * before first-time MFA enrollment).
  */
 public class MfaEnforcementFilter extends OncePerRequestFilter {
 
@@ -67,7 +70,8 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
                 return;
             }
 
-            if (user != null && user.isTempPasswordExpired(Instant.now())) {
+            Instant now = Instant.now();
+            if (user != null && user.isTempPasswordExpired(now)) {
                 revokeSession(
                         session,
                         response,
@@ -77,6 +81,31 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
                 return;
             }
 
+            boolean sessionPending = session != null
+                    && session.getAttribute(MfaAuthenticationSuccessHandler.MFA_PENDING_ATTR) != null;
+            boolean sessionVerified = session != null
+                    && Boolean.TRUE.equals(session.getAttribute(MfaAuthenticationSuccessHandler.MFA_VERIFIED_ATTR));
+
+            boolean isStaff = isStaffUser(user, auth);
+            boolean enrolled = user != null && user.isMfaEnabled();
+
+            // Step 1: Already MFA-enrolled users MUST verify MFA BEFORE accessing password-change or portal routes
+            if (enrolled && !sessionVerified) {
+                if (!"/portal/mfa".equals(uri)) {
+                    if (uri.startsWith("/api/")) {
+                        writeJsonError(response, HttpStatus.FORBIDDEN, "TOTP MFA verification required.");
+                        return;
+                    }
+                    if (uri.startsWith("/portal")) {
+                        response.sendRedirect("/portal/mfa");
+                        return;
+                    }
+                }
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            // Step 2: Mandatory temporary password rotation (only after MFA if already enrolled; first for new accounts)
             if (user != null && user.isMustChangePassword()) {
                 boolean allowedChangePath = "/portal/change-password".equals(uri)
                         || "/api/portal/me/password".equals(uri);
@@ -97,14 +126,18 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
                 return;
             }
 
-            boolean sessionPending = session != null
-                    && session.getAttribute(MfaAuthenticationSuccessHandler.MFA_PENDING_ATTR) != null;
-            boolean sessionVerified = session != null
-                    && Boolean.TRUE.equals(session.getAttribute(MfaAuthenticationSuccessHandler.MFA_VERIFIED_ATTR));
+            // Step 3: Un-enrolled account whose first-time MFA enrollment window has expired
+            if (user != null && user.isMfaEnrollmentExpired(now)) {
+                revokeSession(
+                        session,
+                        response,
+                        uri,
+                        "/portal/login?mfaExpired",
+                        "First-time MFA enrollment window has expired. Ask an administrator to reset your account.");
+                return;
+            }
 
-            boolean isStaff = isStaffUser(user, auth);
-            boolean enrolled = user != null && user.isMfaEnabled();
-
+            // Step 4: Un-enrolled staff must complete mandatory MFA enrollment
             if (!enrolled && (isStaff || sessionPending)) {
                 boolean allowedEnrollmentPath = "/portal/mfa".equals(uri)
                         || "/api/portal/mfa/enroll".equals(uri)
@@ -115,17 +148,6 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
                                 response,
                                 HttpStatus.FORBIDDEN,
                                 "TOTP MFA enrollment is required before accessing portal resources.");
-                        return;
-                    }
-                    if (uri.startsWith("/portal")) {
-                        response.sendRedirect("/portal/mfa");
-                        return;
-                    }
-                }
-            } else if ((enrolled || sessionPending) && !sessionVerified) {
-                if (!"/portal/mfa".equals(uri)) {
-                    if (uri.startsWith("/api/")) {
-                        writeJsonError(response, HttpStatus.FORBIDDEN, "TOTP MFA verification required.");
                         return;
                     }
                     if (uri.startsWith("/portal")) {

@@ -59,6 +59,12 @@ public class User {
     @Column(name = "temp_password_expires_at")
     private Instant tempPasswordExpiresAt;
 
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
+
+    @Column(name = "mfa_enrollment_expires_at")
+    private Instant mfaEnrollmentExpiresAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -188,6 +194,32 @@ public class User {
         return mustChangePassword
                 && tempPasswordExpiresAt != null
                 && now.isAfter(tempPasswordExpiresAt);
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(Instant lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    public boolean isNeverSignedIn() {
+        return lastLoginAt == null;
+    }
+
+    public Instant getMfaEnrollmentExpiresAt() {
+        return mfaEnrollmentExpiresAt;
+    }
+
+    public void setMfaEnrollmentExpiresAt(Instant mfaEnrollmentExpiresAt) {
+        this.mfaEnrollmentExpiresAt = mfaEnrollmentExpiresAt;
+    }
+
+    public boolean isMfaEnrollmentExpired(Instant now) {
+        return !mfaEnabled
+                && mfaEnrollmentExpiresAt != null
+                && now.isAfter(mfaEnrollmentExpiresAt);
     }
 
     public Instant getCreatedAt() {

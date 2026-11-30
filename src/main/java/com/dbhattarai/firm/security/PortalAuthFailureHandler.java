@@ -1,10 +1,10 @@
 package com.dbhattarai.firm.security;
 
+import com.dbhattarai.firm.practice.NotificationOutboxService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.core.AuthenticationException;
@@ -12,29 +12,30 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.stereotype.Component;
 
 /**
- * Records failed form-login attempts against the failure-only rate limiters,
- * logs {@code AUTH_LOGIN_FAILED} with username and IP HMAC, and routes expired temporary passwords.
+ * Handles failed login attempts after {@link AuthRateLimitFilter} reserved the failure slot:
+ * marks failure outcome (no double counting), audits {@code AUTH_LOGIN_FAILED}, tracks global
+ * distributed guessing across IPs, emits once-per-window admin alerts, and routes error redirects.
  */
 @Component
 public class PortalAuthFailureHandler implements AuthenticationFailureHandler {
 
     private final RateLimitService rateLimitService;
     private final AuditService auditService;
-    private final int userIpCapacity;
-    private final int ipCapacity;
-    private final long windowSeconds;
+    private final NotificationOutboxService notificationOutboxService;
+    private final int usernameGlobalCapacity;
+    private final long usernameGlobalWindowSeconds;
 
     public PortalAuthFailureHandler(
             RateLimitService rateLimitService,
             AuditService auditService,
-            @Value("${app.rate-limit.auth.user-ip-capacity:5}") int userIpCapacity,
-            @Value("${app.rate-limit.auth.ip-capacity:30}") int ipCapacity,
-            @Value("${app.rate-limit.auth.window-seconds:900}") long windowSeconds) {
+            NotificationOutboxService notificationOutboxService,
+            @Value("${app.rate-limit.auth.username-global-capacity:20}") int usernameGlobalCapacity,
+            @Value("${app.rate-limit.auth.username-global-window-seconds:900}") long usernameGlobalWindowSeconds) {
         this.rateLimitService = rateLimitService;
         this.auditService = auditService;
-        this.userIpCapacity = userIpCapacity;
-        this.ipCapacity = ipCapacity;
-        this.windowSeconds = windowSeconds;
+        this.notificationOutboxService = notificationOutboxService;
+        this.usernameGlobalCapacity = usernameGlobalCapacity;
+        this.usernameGlobalWindowSeconds = usernameGlobalWindowSeconds;
     }
 
     @Override
@@ -42,20 +43,12 @@ public class PortalAuthFailureHandler implements AuthenticationFailureHandler {
             HttpServletRequest request,
             HttpServletResponse response,
             AuthenticationException exception) throws IOException, ServletException {
+        request.setAttribute(AuthRateLimitFilter.AUTH_OUTCOME_ATTR, AuthRateLimitFilter.AUTH_OUTCOME_FAILURE);
+
         String rawUsername = request.getParameter("username");
         String normalizedUser = (rawUsername != null && !rawUsername.isBlank())
-                ? rawUsername.trim().toLowerCase(Locale.ROOT)
+                ? RateLimitService.normalizeUser(rawUsername)
                 : "unknown";
-        String clientIp = ClientIpResolver.resolveClientIp(request);
-
-        rateLimitService.recordFailure(clientIp, AuthRateLimitFilter.LOGIN_IP_BUCKET, ipCapacity, windowSeconds);
-        if (!"unknown".equals(normalizedUser)) {
-            rateLimitService.recordFailure(
-                    RateLimitService.userIpKey(normalizedUser, clientIp),
-                    AuthRateLimitFilter.LOGIN_USER_IP_BUCKET,
-                    userIpCapacity,
-                    windowSeconds);
-        }
 
         auditService.recordAs(
                 normalizedUser,
@@ -65,6 +58,26 @@ public class PortalAuthFailureHandler implements AuthenticationFailureHandler {
                 normalizedUser,
                 "FAILURE",
                 exception.getClass().getSimpleName());
+
+        if (!"unknown".equals(normalizedUser)) {
+            RateLimitService.GlobalFailureState globalState = rateLimitService.recordGlobalFailure(
+                    normalizedUser,
+                    AuthRateLimitFilter.LOGIN_USER_GLOBAL_BUCKET,
+                    usernameGlobalCapacity,
+                    usernameGlobalWindowSeconds);
+            if (globalState.shouldEmitAlert()) {
+                auditService.recordAs(
+                        normalizedUser,
+                        "",
+                        "AUTH_DISTRIBUTED_GUESSING_SUSPECTED",
+                        "USER",
+                        normalizedUser,
+                        "ALERT",
+                        "Exceeded " + usernameGlobalCapacity + " failed logins across IPs in "
+                                + usernameGlobalWindowSeconds + "s");
+                notificationOutboxService.enqueueSecurityAlert(normalizedUser);
+            }
+        }
 
         if (exception instanceof CredentialsExpiredException) {
             response.sendRedirect("/portal/login?expired");

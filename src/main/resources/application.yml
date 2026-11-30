@@ -55,6 +55,9 @@ app:
       user-ip-capacity: ${AUTH_RATE_LIMIT_USER_IP:5}
       ip-capacity: ${AUTH_RATE_LIMIT_IP:30}
       window-seconds: ${AUTH_RATE_WINDOW_SECONDS:900}
+      username-global-capacity: ${AUTH_RATE_LIMIT_USERNAME_GLOBAL:20}
+      username-global-window-seconds: ${AUTH_RATE_LIMIT_USERNAME_GLOBAL_SECONDS:900}
+      username-global-max-delay-ms: ${AUTH_RATE_LIMIT_USERNAME_MAX_DELAY_MS:3000}
   tasks:
     max-active-per-employee: ${MAX_ACTIVE_TASKS_PER_EMPLOYEE:10}
   security:

@@ -88,8 +88,10 @@ public class UserService {
                 cleanFullName,
                 normalizedRole,
                 true);
+        Instant deadline = Instant.now().plus(Duration.ofHours(tempPasswordTtlHours));
         user.setMustChangePassword(true);
-        user.setTempPasswordExpiresAt(Instant.now().plus(Duration.ofHours(tempPasswordTtlHours)));
+        user.setTempPasswordExpiresAt(deadline);
+        user.setMfaEnrollmentExpiresAt(deadline);
         User saved = userRepository.save(user);
 
         auditService.record(
@@ -135,8 +137,12 @@ public class UserService {
         User target = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
         target.setPasswordHash(passwordEncoder.encode(newPassword));
+        Instant deadline = Instant.now().plus(Duration.ofHours(tempPasswordTtlHours));
         target.setMustChangePassword(true);
-        target.setTempPasswordExpiresAt(Instant.now().plus(Duration.ofHours(tempPasswordTtlHours)));
+        target.setTempPasswordExpiresAt(deadline);
+        if (!target.isMfaEnabled()) {
+            target.setMfaEnrollmentExpiresAt(deadline);
+        }
         target.incrementSessionVersion();
         userRepository.save(target);
 

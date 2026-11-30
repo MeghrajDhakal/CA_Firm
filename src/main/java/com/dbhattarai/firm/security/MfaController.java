@@ -4,12 +4,13 @@ import com.dbhattarai.firm.portal.User;
 import com.dbhattarai.firm.portal.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -34,27 +35,18 @@ public class MfaController {
     private final MfaRecoveryCodeService recoveryCodeService;
     private final RateLimitService rateLimitService;
     private final AuditService auditService;
-    private final int mfaUserIpCapacity;
-    private final int mfaIpCapacity;
-    private final long authWindowSeconds;
 
     public MfaController(
             UserRepository userRepository,
             TotpMfaService totpMfaService,
             MfaRecoveryCodeService recoveryCodeService,
             RateLimitService rateLimitService,
-            AuditService auditService,
-            @Value("${app.rate-limit.auth.user-ip-capacity:5}") int mfaUserIpCapacity,
-            @Value("${app.rate-limit.auth.ip-capacity:30}") int mfaIpCapacity,
-            @Value("${app.rate-limit.auth.window-seconds:900}") long authWindowSeconds) {
+            AuditService auditService) {
         this.userRepository = userRepository;
         this.totpMfaService = totpMfaService;
         this.recoveryCodeService = recoveryCodeService;
         this.rateLimitService = rateLimitService;
         this.auditService = auditService;
-        this.mfaUserIpCapacity = mfaUserIpCapacity;
-        this.mfaIpCapacity = mfaIpCapacity;
-        this.authWindowSeconds = authWindowSeconds;
     }
 
     @GetMapping("/portal/mfa")
@@ -109,15 +101,26 @@ public class MfaController {
         }
         User user = userRepository.findByUsernameIgnoreCase(authentication.getName()).orElse(null);
         if (user == null || user.getTotpSecret() == null) {
-            recordMfaFailure(authentication.getName(), request, "Missing TOTP secret");
+            markMfaFailure(authentication.getName(), request, "Missing TOTP secret");
             return "redirect:/portal/mfa?error";
         }
 
         String clientIp = ClientIpResolver.resolveClientIp(request);
 
         if (!user.isMfaEnabled()) {
+            if (user.isMfaEnrollmentExpired(Instant.now())) {
+                HttpSession existing = request.getSession(false);
+                if (existing != null) {
+                    existing.invalidate();
+                }
+                SecurityContextHolder.clearContext();
+                auditService.record("MFA_ENROLL_EXPIRED", "USER", user.getUsername(), "FAILURE",
+                        "First-time MFA enrollment deadline expired");
+                return "redirect:/portal/login?mfaExpired";
+            }
             if (totpMfaService.verifyCode(user.getTotpSecret(), code)) {
                 user.setMfaEnabled(true);
+                user.setMfaEnrollmentExpiresAt(null);
                 userRepository.save(user);
                 List<String> recoveryCodes = recoveryCodeService.generateAndReplaceCodes(user);
                 auditService.record(
@@ -131,7 +134,7 @@ public class MfaController {
                 session.setAttribute(ONETIME_RECOVERY_CODES_ATTR, recoveryCodes);
                 return "redirect:/portal/mfa/recovery";
             }
-            recordMfaFailure(user.getUsername(), request, "Invalid enrollment TOTP code");
+            markMfaFailure(user.getUsername(), request, "Invalid enrollment TOTP code");
             return "redirect:/portal/mfa?error";
         }
 
@@ -143,7 +146,7 @@ public class MfaController {
                     user.getUsername(),
                     "SUCCESS",
                     "TOTP challenge verified");
-            return "redirect:/portal";
+            return user.isMustChangePassword() ? "redirect:/portal/change-password" : "redirect:/portal";
         }
 
         if (recoveryCodeService.consumeRecoveryCode(user, code)) {
@@ -154,10 +157,10 @@ public class MfaController {
                     user.getUsername(),
                     "SUCCESS",
                     "Single-use recovery code consumed at MFA challenge");
-            return "redirect:/portal";
+            return user.isMustChangePassword() ? "redirect:/portal/change-password" : "redirect:/portal";
         }
 
-        recordMfaFailure(user.getUsername(), request, "Invalid TOTP or recovery code supplied");
+        markMfaFailure(user.getUsername(), request, "Invalid TOTP or recovery code supplied");
         return "redirect:/portal/mfa?error";
     }
 
@@ -202,6 +205,13 @@ public class MfaController {
             ));
         }
 
+        if (user.isMfaEnrollmentExpired(Instant.now())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "success", false,
+                    "error", "First-time MFA enrollment window has expired. Ask an administrator to reset your account."
+            ));
+        }
+
         String secret = totpMfaService.generateSecret();
         user.setTotpSecret(secret);
         user.setMfaEnabled(false);
@@ -226,6 +236,13 @@ public class MfaController {
         User user = userRepository.findByUsernameIgnoreCase(authentication.getName())
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
 
+        if (!user.isMfaEnabled() && user.isMfaEnrollmentExpired(Instant.now())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "success", false,
+                    "error", "First-time MFA enrollment window has expired. Ask an administrator to reset your account."
+            ));
+        }
+
         HttpSession session = request.getSession(false);
         String pendingSecret = session != null
                 ? (String) session.getAttribute(PENDING_TOTP_SECRET_ATTR)
@@ -244,6 +261,7 @@ public class MfaController {
 
         user.setTotpSecret(targetSecret);
         user.setMfaEnabled(true);
+        user.setMfaEnrollmentExpiresAt(null);
         userRepository.save(user);
 
         List<String> recoveryCodes = recoveryCodeService.generateAndReplaceCodes(user);
@@ -301,6 +319,7 @@ public class MfaController {
     }
 
     private HttpSession markSessionMfaVerified(HttpServletRequest request, User user, String clientIp) {
+        request.setAttribute(AuthRateLimitFilter.AUTH_OUTCOME_ATTR, AuthRateLimitFilter.AUTH_OUTCOME_SUCCESS);
         rateLimitService.reset(
                 RateLimitService.userIpKey(user.getUsername(), clientIp),
                 AuthRateLimitFilter.MFA_USER_IP_BUCKET);
@@ -311,16 +330,8 @@ public class MfaController {
         return session;
     }
 
-    private void recordMfaFailure(String username, HttpServletRequest request, String detail) {
-        String clientIp = ClientIpResolver.resolveClientIp(request);
-        rateLimitService.recordFailure(clientIp, AuthRateLimitFilter.MFA_IP_BUCKET, mfaIpCapacity, authWindowSeconds);
-        if (username != null && !username.isBlank()) {
-            rateLimitService.recordFailure(
-                    RateLimitService.userIpKey(username, clientIp),
-                    AuthRateLimitFilter.MFA_USER_IP_BUCKET,
-                    mfaUserIpCapacity,
-                    authWindowSeconds);
-        }
+    private void markMfaFailure(String username, HttpServletRequest request, String detail) {
+        request.setAttribute(AuthRateLimitFilter.AUTH_OUTCOME_ATTR, AuthRateLimitFilter.AUTH_OUTCOME_FAILURE);
         auditService.record("MFA_FAILED", "SESSION", username, "FAILURE", detail);
     }
 }

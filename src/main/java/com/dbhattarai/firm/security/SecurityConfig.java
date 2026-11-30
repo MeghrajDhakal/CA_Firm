@@ -61,6 +61,9 @@ public class SecurityConfig {
     private final int authUserIpCapacity;
     private final int authIpCapacity;
     private final long authRateLimitWindowSeconds;
+    private final int usernameGlobalCapacity;
+    private final long usernameGlobalWindowSeconds;
+    private final long usernameGlobalMaxDelayMs;
     private final List<String> allowedOrigins;
 
     public SecurityConfig(
@@ -73,6 +76,9 @@ public class SecurityConfig {
             @Value("${app.rate-limit.auth.user-ip-capacity:5}") int authUserIpCapacity,
             @Value("${app.rate-limit.auth.ip-capacity:30}") int authIpCapacity,
             @Value("${app.rate-limit.auth.window-seconds:900}") long authRateLimitWindowSeconds,
+            @Value("${app.rate-limit.auth.username-global-capacity:20}") int usernameGlobalCapacity,
+            @Value("${app.rate-limit.auth.username-global-window-seconds:900}") long usernameGlobalWindowSeconds,
+            @Value("${app.rate-limit.auth.username-global-max-delay-ms:3000}") long usernameGlobalMaxDelayMs,
             @Value("${app.cors.allowed-origins:http://localhost:3000,https://dbhattarai.co.in,https://www.dbhattarai.co.in}")
             String allowedOriginsRaw) {
         this.objectMapperProvider = objectMapperProvider;
@@ -84,6 +90,9 @@ public class SecurityConfig {
         this.authUserIpCapacity = authUserIpCapacity;
         this.authIpCapacity = authIpCapacity;
         this.authRateLimitWindowSeconds = authRateLimitWindowSeconds;
+        this.usernameGlobalCapacity = usernameGlobalCapacity;
+        this.usernameGlobalWindowSeconds = usernameGlobalWindowSeconds;
+        this.usernameGlobalMaxDelayMs = usernameGlobalMaxDelayMs;
         this.allowedOrigins = Arrays.stream(allowedOriginsRaw.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty() && !"*".equals(origin))
@@ -116,7 +125,10 @@ public class SecurityConfig {
                     auditService,
                     authUserIpCapacity,
                     authIpCapacity,
-                    authRateLimitWindowSeconds),
+                    authRateLimitWindowSeconds,
+                    usernameGlobalCapacity,
+                    usernameGlobalWindowSeconds,
+                    usernameGlobalMaxDelayMs),
                 UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(new MfaEnforcementFilter(userRepository), AnonymousAuthenticationFilter.class)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))

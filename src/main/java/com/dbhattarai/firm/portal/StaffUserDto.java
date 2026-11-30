@@ -13,7 +13,10 @@ public record StaffUserDto(
     boolean enabled,
     boolean mfaEnabled,
     boolean mustChangePassword,
+    boolean neverSignedIn,
+    Instant lastLoginAt,
     Instant tempPasswordExpiresAt,
+    Instant mfaEnrollmentExpiresAt,
     long openTaskCount
 ) {
     public static StaffUserDto from(User user, long openTaskCount) {
@@ -25,7 +28,10 @@ public record StaffUserDto(
             user.isEnabled(),
             user.isMfaEnabled(),
             user.isMustChangePassword(),
+            user.isNeverSignedIn(),
+            user.getLastLoginAt(),
             user.getTempPasswordExpiresAt(),
+            user.getMfaEnrollmentExpiresAt(),
             openTaskCount
         );
     }
