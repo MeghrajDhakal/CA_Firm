@@ -1,10 +1,48 @@
 # Codebase & CA Firm Domain Knowledge Graph
 
-This Knowledge Graph maps the current Node.js/Express/EJS prototype in `/home/meghraj-dhakal/website_redesign` and links every technical component, data contract, divergence, and security boundary to the target **Chartered Accountancy (CA) Firm** domain and **Java** migration architecture.
+**Status:** Reflects the migrated **Java 25 + Spring Boot 4.2 Modular Monolith** in `com.dbhattarai.firm.*` (the legacy Node.js/Express/EJS prototype graph from `archive/legacy-express-v1` is preserved below alongside the active Java architecture).
 
 ---
 
-## 1. Visual System & Dependency Knowledge Graph
+## 1. Active Java Modular Monolith Knowledge Graph
+
+```mermaid
+flowchart TB
+    subgraph Client["Browser Client (Thymeleaf SSR + Self-Hosted Fonts + Vanilla JS)"]
+        UI_HTML["Rendered HTML<br/>(src/main/resources/templates/*.html)"]
+        JS_APP["js/{drawer,compliance,consultation,app}.js"]
+        CSS["css/{styles.css,fonts.css} + fonts/*.woff2"]
+    end
+
+    subgraph SecurityLayer["Spring Security 7 Filter Chain (com.dbhattarai.firm.security)"]
+        CSP["CspNonceFilter (nonce script-src, self-hosted fonts)"]
+        RL["PublicPostRateLimitFilter (429 per IP)"]
+        CSRF["CSRF Token Guard + SameSite=Strict Session"]
+        MFA["Argon2id + MfaEnforcementFilter (RFC 6238 TOTP)"]
+        AUDIT["AuditService (audit_events) + PiiCryptoService (AES-256-GCM)"]
+    end
+
+    subgraph Modules["Spring Boot 4.2 Modular Packages"]
+        PUB["publicsite (ComplianceService, OfficeService, ConsultationService)"]
+        PORTAL["portal (TaskService: AdminTaskDto / EmployeeTaskDto)"]
+        PRAC["practice (PracticeService: Engagements, UDIN; DocumentVaultService)"]
+        BILL["billing (InvoiceService, InvoiceExportService: POI XLSX / CSV)"]
+        AI["ai (PublicAdvisoryTools @Tool + StatutoryRagService pgvector)"]
+    end
+
+    PG[("PostgreSQL 17 + pgvector + Flyway V1..V3")]
+
+    UI_HTML --> CSS & JS_APP
+    JS_APP -->|Public APIs| SecurityLayer --> PUB & AI
+    UI_HTML -->|Session + CSRF + MFA| SecurityLayer --> PORTAL & PRAC & BILL
+    PUB & PORTAL & PRAC & BILL & AI --> PG
+```
+
+---
+
+## 2. Historical Legacy Prototype Graph (`archive/legacy-express-v1`, Retired)
+
+*(Retained for audit traceability of the original Node.js/Express/EJS prototype bottlenecks.)*
 
 ```mermaid
 flowchart TB

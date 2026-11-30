@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/dbhattarai_firm}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ca_firm}
+    username: ${DB_USERNAME:ca_firm_user}
+    password: ${DB_PASSWORD:ca_firm_dev_password}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -10,3 +10,12 @@ spring:
     enabled: true
   thymeleaf:
     cache: false
+
+app:
+  security:
+    allow-default-dev-key: true
+  bootstrap:
+    enabled: true
+    allow-generated-dev-password: true
+  vault:
+    storage-dir: ${VAULT_STORAGE_DIR:${java.io.tmpdir}/ca-firm-vault-dev}

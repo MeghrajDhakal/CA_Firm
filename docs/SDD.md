@@ -1,20 +1,23 @@
 # System Design Document (SDD)
-## Full Codebase Migration from Node.js Prototype to High-Performance, Hardened Java Platform
+## Migration from Node.js Prototype to Hardened Java 25 + Spring Boot 4.2 Platform
 
-**Document ID:** `DBC-SDD-2026-1.0`  
-**Target Firm:** D Bhattarai & Co, Chartered Accountants (Guwahati & Naharlagun)  
-**Target Runtime:** Java 25 LTS (compatible with Java 21 LTS) + Spring Boot 3.5.x + PostgreSQL 16 + JTE  
-**Design Goals:** Sub-50ms SSR loading, zero unauthenticated PII exposure, strict compile-time type safety, OWASP ASVS L2 security, and clean modular monolith -> microservice readiness.
+**Document ID:** `DBC-SDD-2026-1.1`  
+**Organization:** D Bhattarai & Co, Chartered Accountants (Guwahati & Naharlagun)  
+**Implemented Runtime:** **Java 25 LTS + Spring Boot 4.2.0 + PostgreSQL 17 (`pgvector`) + Flyway + Thymeleaf**  
+**Status Legend:** Sections below distinguish **Implemented** architecture (`publicsite`, `portal`, `practice`, `billing`, `security`, `ai`) from **Target-State Blueprint** items (e.g., optional future migration to JTE bytecode templates, `/api/v1/public/**` URL versioning, external S3 + ClamAV scanning, or Caffeine/Brotli edge tuning).
+
+> [!NOTE]
+> The Express/EJS prototype originally lived in `website_redesign` (preserved on Git tag `archive/legacy-express-v1`). The production modular monolith now uses **Thymeleaf** templates under `src/main/resources/templates/` and preserves exact API route parity (`/api/compliance/**`, `/api/offices/**`, `/api/consultations/**`) rather than switching existing client routes to `/api/v1/public/**`.
 
 ---
 
-## 1. Architectural Strategy: Why Java & Modular Monolith First
+## 1. Architectural Strategy: Java 25 Modular Monolith
 
-### 1.1 Diagnosed Bottlenecks & Security Gaps in Current Node.js Prototype
-1. **Runtime Overhead & Asset Latency:** Dynamic EJS interpretation per request (`GET /`), external Google Fonts CDN blocking, unminified 3,060-line CSS (`styles.css`), and uncached JSON reads.
-2. **Dynamic Typing & Crash Surface:** Unchecked `req.body` (`500 TypeError`), invalid `Date` propagation (`500 RangeError`), `NaN` silent math, `OFFICES["constructor"]` prototype crash (`500`), and `"false"` boolean coercion.
-3. **Critical Confidentiality Exposure:** Unauthenticated `/api/consultations/inquiries` + wildcard CORS `*` + volatile in-memory arrays.
-4. **Build Duplication Hazard:** `scripts/build.js` copies compiled assets across `src/`, `./`, and `dist/`, creating sync drift.
+### 1.1 Resolved Prototype Bottlenecks & Security Gaps
+1. **Runtime Overhead & Asset Latency:** External Google Fonts / Material Symbols CDN links have been replaced with self-hosted WOFF2 fonts (`src/main/resources/static/fonts/` + `css/fonts.css`) and Java 25 Virtual Threads (`spring.threads.virtual.enabled=true`). *(Target-State: optional future JTE template compilation, Caffeine L1 fragment cache, and Brotli asset fingerprinting).*
+2. **Dynamic Typing & Crash Surface:** Eliminated via Java records, Jakarta Bean Validation, `Clock` bound to `ZoneId.of("Asia/Kolkata")`, and `Map`-backed office lookups (eliminating `/constructor` prototype crashes, invalid `refDate` crashes, hardcoded FY, and `"false"` boolean coercion).
+3. **Confidentiality & Persistence:** Protected via `SecurityConfig`, CSRF on session APIs, AES-256-GCM PII encryption (`v1:...`), Argon2id passwords, TOTP MFA, immutable `audit_events`, and Flyway PostgreSQL migrations (`V1`–`V3`).
+4. **Build Duplication Hazard:** `scripts/build.js`, `dist/`, and root asset clones were removed; Maven (`./mvnw`) produces a single executable JAR.
 
 ### 1.2 Why Java 25 LTS + Spring Boot + JTE Solves Both Speed & Security
 - **Faster Loading:**
@@ -212,7 +215,10 @@ To achieve **< 50ms TTFB** and **< 1.5s LCP**:
 
 ---
 
-## 7. API Contract Specification (v1)
+## 7. Implemented Routes vs. Target-State v1 API Spec
+
+> [!IMPORTANT]
+> **Parity Route Alignment:** Currently implemented public routes preserve exact URL parity (`/health`, `/api/offices/**`, `/api/compliance/**`, `/api/consultations/**`, plus `/api/assistant/**`), and authenticated routes use `/portal/**`, `/api/portal/**`, `/api/billing/**`, and `/api/consultations/inquiries`. The `/api/v1/public/**` and `/api/v1/admin/**` paths below represent **Target-State** versioned aliases for future external consumers.
 
 ### 7.1 Public Endpoints (`/api/v1/public/**`)
 | Method & Path | Query / Request DTO | Response / Validation Rules |

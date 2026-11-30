@@ -1,10 +1,13 @@
 # Software Requirements Specification (SRS)
 ## D Bhattarai & Co — Chartered Accountancy Digital Practice, Compliance & Client Portal Platform
 
-**Document ID:** `DBC-SRS-2026-1.0`  
+**Document ID:** `DBC-SRS-2026-1.1`  
 **Standard Alignment:** ISO/IEC/IEEE 29148:2018  
 **Organization:** D Bhattarai & Co, Chartered Accountants (Guwahati, Assam & Naharlagun, Arunachal Pradesh)  
-**Target Migration Platform:** Java Enterprise Backend (Java 21/25 LTS + Spring Boot) & Hardened Web Frontend
+**Implemented Platform:** **Java 25 LTS + Spring Boot 4.2.0 + Thymeleaf + PostgreSQL 17 (`pgvector`) + Flyway**
+
+> [!NOTE]
+> **Implementation vs. Target-State Scope:** Core public parity (`FR-PORTAL`, `FR-COMP`, `FR-CONS`, `FR-OFF`), staff/admin/client RBAC (`ROLE_ADMIN`, `ROLE_EMPLOYEE`, `ROLE_CLIENT`), invoicing (`BigDecimal` + XLSX/CSV), PII encryption (`AES-256-GCM` with `v1`/`v2` key-ring rotation), Argon2id, fail-closed TOTP MFA, immutable audit logging (`audit_events`), engagement tracker, 18-digit ICAI UDIN registry, AES-encrypted document vault (with EICAR + optional ClamAV hook), transactional notification outbox (`notification_outbox`), and Spring AI `@Tool` + pgvector RAG are **Implemented**. Fine-grained `ROLE_MANAGER`/`ROLE_PARTNER` split, `/api/v1/public/**` versioning, JTE migration, S3 storage adapter, and full live email/WhatsApp provider webhooks remain **Target-State** enhancements.
 
 ---
 

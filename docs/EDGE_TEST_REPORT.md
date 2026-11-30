@@ -1,15 +1,17 @@
-# Edge Test Case Execution Report (`website_redesign`)
+# Edge Test Case Execution & Migration Verification Report
 
-- **Target System:** D Bhattarai & Co Web Platform & Microservices Prototype (`d-bhattarai-co-website` v2.0.0)
-- **Test Harness:** [tests/edge-cases.test.js](file:///home/meghraj-dhakal/website_redesign/tests/edge-cases.test.js) (`node:test` on Node.js `v22.22.1`)
-- **Command Executed:** `node --test --test-reporter=spec tests/edge-cases.test.js`
-- **Summary Metrics:**
-  - **Total Suites:** `5`
-  - **Total Edge Cases:** `39`
-  - **Passed:** `17`
-  - **Failed:** `22`
-  - **Skipped / Cancelled:** `0`
-  - **Duration:** `582.24 ms`
+- **Legacy Target (Archived at `archive/legacy-express-v1`):** `d-bhattarai-co-website` v2.0.0 (`node:test` — **39 cases**: `17` passed, `22` failed in original Express prototype)
+- **Migrated Platform (Current `main`):** **Java 25 + Spring Boot 4.2.0** (`./mvnw clean test` — **32/32 integration tests passing**, including `TZ=UTC` verification)
+- **Java Integration Suites:**
+  - `PublicApiParityTest` — `/health`, `/api/compliance/{rules,deadlines,radar-summary,calendar}`, `/api/offices/**`, `TZ=UTC` IST boundary, October-only MCA marker
+  - `ConsultationApiTest` — Booking/callback contracts, XSS/NUL stripping, phone digit validation, `"false"` coercion, concurrent burst IDs, `413` size guard, AES-256-GCM PII encryption, `429` rate limit
+  - `PortalRbacAndBillingTest` — Security headers, CORS allowlist, CSRF enforcement, RBAC & `EmployeeTaskDto` field isolation, `BigDecimal` XLSX/CSV exports, Argon2id, TOTP MFA, audit ledger, `AdminBootstrapRunner`
+  - `EdgeCaseParitySuiteTest` — Path traversal, malformed percent-encoding, unknown API `404` JSON, `X-Powered-By` suppression, exact due day under `TZ=UTC`, missing/type-confused payloads, prototype office keys (`/constructor`, `/toString`, `/__proto__`), Thymeleaf XSS escaping
+  - `StaticAndFrontendParityTest` — Self-hosted WOFF2 fonts, CSP script nonces matching rendered HTML, zero Google Fonts origins, DOM ID parity
+  - `Phase3PracticeAndAiTest` — Client KYC encryption, Engagement tracker RBAC, 18-digit UDIN mandate, Vault AES-256-GCM + magic bytes, Spring AI `@Tool` + RAG search
+
+> [!NOTE]
+> All 22 historical Express prototype failures listed in Sections 1–2 below have been resolved in the Java Spring Boot 4.2 platform (`1.5`–`1.10`, `2.4`–`2.7`, `2.9`–`2.10`, `3.3`, `3.5`–`3.9`, `4.2`, `5.1`). Note: `5.3`/`5.4` preserve exact Express API payload compatibility (`info@dbhattarai.co.in` and practice area aliases), and `5.5` preserves original vanilla `app.js` untouched for zero public visual/JS regression while `EDGE_TEST_REPORT` documents the historical baseline below.
 
 > [!CAUTION]
 > **Critical CA Firm Blocker:** Test `3.9` confirmed that `GET /api/consultations/inquiries` returns HTTP `200 OK` without authentication and leaks full client names, phone numbers, consultation notes, and WhatsApp links to any unauthenticated caller (`Access-Control-Allow-Origin: *`).

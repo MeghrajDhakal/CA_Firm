@@ -14,3 +14,11 @@ spring:
     encoding: UTF-8
   thymeleaf:
     cache: false
+
+app:
+  security:
+    allow-default-dev-key: true
+  bootstrap:
+    enabled: false
+  vault:
+    storage-dir: ${java.io.tmpdir}/ca-firm-vault-test
