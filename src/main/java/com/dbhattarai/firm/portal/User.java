@@ -50,6 +50,15 @@ public class User {
     @Column(name = "client_id")
     private Long clientId;
 
+    @Column(name = "session_version", nullable = false)
+    private long sessionVersion = 1L;
+
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
+
+    @Column(name = "temp_password_expires_at")
+    private Instant tempPasswordExpiresAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -145,6 +154,40 @@ public class User {
 
     public void setClientId(Long clientId) {
         this.clientId = clientId;
+    }
+
+    public long getSessionVersion() {
+        return sessionVersion;
+    }
+
+    public void setSessionVersion(long sessionVersion) {
+        this.sessionVersion = sessionVersion;
+    }
+
+    public void incrementSessionVersion() {
+        this.sessionVersion++;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public Instant getTempPasswordExpiresAt() {
+        return tempPasswordExpiresAt;
+    }
+
+    public void setTempPasswordExpiresAt(Instant tempPasswordExpiresAt) {
+        this.tempPasswordExpiresAt = tempPasswordExpiresAt;
+    }
+
+    public boolean isTempPasswordExpired(Instant now) {
+        return mustChangePassword
+                && tempPasswordExpiresAt != null
+                && now.isAfter(tempPasswordExpiresAt);
     }
 
     public Instant getCreatedAt() {

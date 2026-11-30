@@ -21,8 +21,6 @@ spring:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://dbhattarai.co.in,https://www.dbhattarai.co.in}
-  rate-limit:
-    trust-cloudflare-header: ${TRUST_CLOUDFLARE_HEADER:false}
   security:
     allow-default-dev-key: false
     active-key-version: ${APP_ACTIVE_KEY_VERSION:v1}

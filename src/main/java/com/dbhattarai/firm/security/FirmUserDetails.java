@@ -2,6 +2,7 @@ package com.dbhattarai.firm.security;
 
 import com.dbhattarai.firm.portal.User;
 import java.io.Serial;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.security.core.GrantedAuthority;
@@ -23,6 +24,7 @@ public class FirmUserDetails implements UserDetails {
     private final String role;
     private final String fullName;
     private final boolean enabled;
+    private final boolean credentialsNonExpired;
     private final List<GrantedAuthority> authorities;
 
     public FirmUserDetails(User user) {
@@ -33,7 +35,8 @@ public class FirmUserDetails implements UserDetails {
             user.getPasswordHash(),
             user.getRole(),
             user.getFullName(),
-            user.isEnabled()
+            user.isEnabled(),
+            !user.isTempPasswordExpired(Instant.now())
         );
     }
 
@@ -45,7 +48,7 @@ public class FirmUserDetails implements UserDetails {
         String fullName,
         boolean enabled
     ) {
-        this(id, null, username, password, role, fullName, enabled);
+        this(id, null, username, password, role, fullName, enabled, true);
     }
 
     public FirmUserDetails(
@@ -57,6 +60,19 @@ public class FirmUserDetails implements UserDetails {
         String fullName,
         boolean enabled
     ) {
+        this(id, clientId, username, password, role, fullName, enabled, true);
+    }
+
+    public FirmUserDetails(
+        Long id,
+        Long clientId,
+        String username,
+        String password,
+        String role,
+        String fullName,
+        boolean enabled,
+        boolean credentialsNonExpired
+    ) {
         this.id = id;
         this.clientId = clientId;
         this.username = username;
@@ -64,6 +80,7 @@ public class FirmUserDetails implements UserDetails {
         this.role = normalizeRole(role);
         this.fullName = fullName;
         this.enabled = enabled;
+        this.credentialsNonExpired = credentialsNonExpired;
         this.authorities = List.of(new SimpleGrantedAuthority(this.role));
     }
 
@@ -118,7 +135,7 @@ public class FirmUserDetails implements UserDetails {
 
     @Override
     public boolean isCredentialsNonExpired() {
-        return true;
+        return credentialsNonExpired;
     }
 
     @Override

@@ -15,15 +15,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class PublicPostRateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitService rateLimitService;
-    private final boolean trustCloudflareHeader;
 
     public PublicPostRateLimitFilter(RateLimitService rateLimitService) {
-        this(rateLimitService, false);
-    }
-
-    public PublicPostRateLimitFilter(RateLimitService rateLimitService, boolean trustCloudflareHeader) {
         this.rateLimitService = rateLimitService;
-        this.trustCloudflareHeader = trustCloudflareHeader;
     }
 
     @Override
@@ -44,7 +38,7 @@ public class PublicPostRateLimitFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        String clientIp = ClientIpResolver.resolveClientIp(request, trustCloudflareHeader);
+        String clientIp = ClientIpResolver.resolveClientIp(request);
         String bucket = request.getRequestURI().startsWith("/api/assistant/")
                 ? "public-assistant"
                 : "public-consultation-post";

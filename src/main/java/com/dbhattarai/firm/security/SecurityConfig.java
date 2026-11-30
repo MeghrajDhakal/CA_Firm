@@ -56,9 +56,10 @@ public class SecurityConfig {
     private final RateLimitService rateLimitService;
     private final AuditService auditService;
     private final MfaAuthenticationSuccessHandler mfaAuthenticationSuccessHandler;
+    private final PortalAuthFailureHandler portalAuthFailureHandler;
     private final UserRepository userRepository;
-    private final boolean trustCloudflareHeader;
-    private final int authRateLimitCapacity;
+    private final int authUserIpCapacity;
+    private final int authIpCapacity;
     private final long authRateLimitWindowSeconds;
     private final List<String> allowedOrigins;
 
@@ -67,19 +68,21 @@ public class SecurityConfig {
             RateLimitService rateLimitService,
             AuditService auditService,
             MfaAuthenticationSuccessHandler mfaAuthenticationSuccessHandler,
+            PortalAuthFailureHandler portalAuthFailureHandler,
             UserRepository userRepository,
-            @Value("${app.rate-limit.trust-cloudflare-header:false}") boolean trustCloudflareHeader,
-            @Value("${app.rate-limit.auth.capacity:5}") int authRateLimitCapacity,
-            @Value("${app.rate-limit.auth.window-seconds:300}") long authRateLimitWindowSeconds,
+            @Value("${app.rate-limit.auth.user-ip-capacity:5}") int authUserIpCapacity,
+            @Value("${app.rate-limit.auth.ip-capacity:30}") int authIpCapacity,
+            @Value("${app.rate-limit.auth.window-seconds:900}") long authRateLimitWindowSeconds,
             @Value("${app.cors.allowed-origins:http://localhost:3000,https://dbhattarai.co.in,https://www.dbhattarai.co.in}")
             String allowedOriginsRaw) {
         this.objectMapperProvider = objectMapperProvider;
         this.rateLimitService = rateLimitService;
         this.auditService = auditService;
         this.mfaAuthenticationSuccessHandler = mfaAuthenticationSuccessHandler;
+        this.portalAuthFailureHandler = portalAuthFailureHandler;
         this.userRepository = userRepository;
-        this.trustCloudflareHeader = trustCloudflareHeader;
-        this.authRateLimitCapacity = authRateLimitCapacity;
+        this.authUserIpCapacity = authUserIpCapacity;
+        this.authIpCapacity = authIpCapacity;
         this.authRateLimitWindowSeconds = authRateLimitWindowSeconds;
         this.allowedOrigins = Arrays.stream(allowedOriginsRaw.split(","))
                 .map(String::trim)
@@ -105,14 +108,14 @@ public class SecurityConfig {
         http
             .addFilterBefore(new CspNonceFilter(), HeaderWriterFilter.class)
             .addFilterBefore(
-                new PublicPostRateLimitFilter(rateLimitService, trustCloudflareHeader),
+                new PublicPostRateLimitFilter(rateLimitService),
                 UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(
                 new AuthRateLimitFilter(
                     rateLimitService,
                     auditService,
-                    trustCloudflareHeader,
-                    authRateLimitCapacity,
+                    authUserIpCapacity,
+                    authIpCapacity,
                     authRateLimitWindowSeconds),
                 UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(new MfaEnforcementFilter(userRepository), AnonymousAuthenticationFilter.class)
@@ -177,7 +180,7 @@ public class SecurityConfig {
                 .loginPage("/portal/login")
                 .loginProcessingUrl("/portal/login")
                 .successHandler(mfaAuthenticationSuccessHandler)
-                .failureUrl("/portal/login?error")
+                .failureHandler(portalAuthFailureHandler)
                 .permitAll()
             )
             .logout(logout -> logout

@@ -87,9 +87,9 @@ public class AuditService {
     private String resolveCurrentIpHash() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
             HttpServletRequest req = attrs.getRequest();
-            String remoteAddr = req.getRemoteAddr();
-            if (remoteAddr != null && !remoteAddr.isBlank()) {
-                return piiCryptoService.hmacSha256(remoteAddr);
+            String clientIp = ClientIpResolver.resolveClientIp(req);
+            if (!"unknown".equals(clientIp)) {
+                return piiCryptoService.hmacSha256(clientIp);
             }
         }
         return null;

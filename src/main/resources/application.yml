@@ -48,19 +48,22 @@ spring:
 
 app:
   rate-limit:
-    trust-cloudflare-header: ${TRUST_CLOUDFLARE_HEADER:false}
     public-post:
       capacity: ${PUBLIC_POST_RATE_LIMIT:5}
       window-seconds: ${PUBLIC_POST_RATE_WINDOW_SECONDS:600}
     auth:
-      capacity: ${AUTH_RATE_LIMIT:5}
-      window-seconds: ${AUTH_RATE_WINDOW_SECONDS:300}
+      user-ip-capacity: ${AUTH_RATE_LIMIT_USER_IP:5}
+      ip-capacity: ${AUTH_RATE_LIMIT_IP:30}
+      window-seconds: ${AUTH_RATE_WINDOW_SECONDS:900}
+  tasks:
+    max-active-per-employee: ${MAX_ACTIVE_TASKS_PER_EMPLOYEE:10}
   security:
     active-key-version: ${APP_ACTIVE_KEY_VERSION:v1}
     pii-encryption-key: ${APP_PII_ENCRYPTION_KEY:}
     pii-key-ring: ${APP_PII_KEY_RING:}
     allow-default-dev-key: ${APP_ALLOW_DEFAULT_DEV_KEY:false}
     hmac-pepper: ${APP_HMAC_PEPPER:}
+    temp-password-ttl-hours: ${TEMP_PASSWORD_TTL_HOURS:24}
   bootstrap:
     enabled: ${APP_BOOTSTRAP_ENABLED:true}
     allow-generated-dev-password: false

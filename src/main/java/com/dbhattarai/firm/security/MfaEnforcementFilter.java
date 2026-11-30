@@ -9,6 +9,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -17,8 +19,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Enforces immediate session revocation for disabled user accounts and fail-closed TOTP MFA
- * (both mandatory enrollment for {@code ROLE_ADMIN}/{@code ROLE_EMPLOYEE} and session verification).
+ * Enforces immediate revocation for disabled users, session-version invalidation on credential/MFA
+ * changes, mandatory temporary password rotation before MFA enrollment, and fail-closed TOTP MFA.
  */
 public class MfaEnforcementFilter extends OncePerRequestFilter {
 
@@ -51,15 +53,47 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
             User user = userRepository.findByUsernameIgnoreCase(auth.getName()).orElse(null);
 
             if (user != null && !user.isEnabled()) {
-                if (session != null) {
-                    session.invalidate();
+                revokeSession(session, response, uri, "/portal/login?disabled", "Account has been disabled.");
+                return;
+            }
+
+            if (user != null && isSessionVersionStale(session, user)) {
+                revokeSession(
+                        session,
+                        response,
+                        uri,
+                        "/portal/login?revoked",
+                        "Session invalidated due to a credential or security change.");
+                return;
+            }
+
+            if (user != null && user.isTempPasswordExpired(Instant.now())) {
+                revokeSession(
+                        session,
+                        response,
+                        uri,
+                        "/portal/login?expired",
+                        "Temporary password has expired. Ask an administrator to reset it.");
+                return;
+            }
+
+            if (user != null && user.isMustChangePassword()) {
+                boolean allowedChangePath = "/portal/change-password".equals(uri)
+                        || "/api/portal/me/password".equals(uri);
+                if (!allowedChangePath) {
+                    if (uri.startsWith("/api/")) {
+                        writeJsonError(
+                                response,
+                                HttpStatus.FORBIDDEN,
+                                "You must change your temporary password before continuing.");
+                        return;
+                    }
+                    if (uri.startsWith("/portal")) {
+                        response.sendRedirect("/portal/change-password");
+                        return;
+                    }
                 }
-                SecurityContextHolder.clearContext();
-                if (uri.startsWith("/api/")) {
-                    writeJsonError(response, HttpStatus.UNAUTHORIZED, "Account has been disabled.");
-                } else {
-                    response.sendRedirect("/portal/login?disabled");
-                }
+                filterChain.doFilter(request, response);
                 return;
             }
 
@@ -71,18 +105,7 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
             boolean isStaff = isStaffUser(user, auth);
             boolean enrolled = user != null && user.isMfaEnabled();
 
-            if ((enrolled || sessionPending) && !sessionVerified) {
-                if (!"/portal/mfa".equals(uri)) {
-                    if (uri.startsWith("/api/")) {
-                        writeJsonError(response, HttpStatus.FORBIDDEN, "TOTP MFA verification required.");
-                        return;
-                    }
-                    if (uri.startsWith("/portal")) {
-                        response.sendRedirect("/portal/mfa");
-                        return;
-                    }
-                }
-            } else if (isStaff && !enrolled) {
+            if (!enrolled && (isStaff || sessionPending)) {
                 boolean allowedEnrollmentPath = "/portal/mfa".equals(uri)
                         || "/api/portal/mfa/enroll".equals(uri)
                         || "/api/portal/mfa/confirm".equals(uri);
@@ -99,10 +122,48 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
                         return;
                     }
                 }
+            } else if ((enrolled || sessionPending) && !sessionVerified) {
+                if (!"/portal/mfa".equals(uri)) {
+                    if (uri.startsWith("/api/")) {
+                        writeJsonError(response, HttpStatus.FORBIDDEN, "TOTP MFA verification required.");
+                        return;
+                    }
+                    if (uri.startsWith("/portal")) {
+                        response.sendRedirect("/portal/mfa");
+                        return;
+                    }
+                }
             }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean isSessionVersionStale(HttpSession session, User user) {
+        Object versionAttr = session != null
+                ? session.getAttribute(MfaAuthenticationSuccessHandler.SESSION_USER_VERSION_ATTR)
+                : null;
+        if (versionAttr instanceof Long sessionVersion) {
+            return !Objects.equals(sessionVersion, user.getSessionVersion());
+        }
+        return user.getSessionVersion() > 1L;
+    }
+
+    private static void revokeSession(
+            HttpSession session,
+            HttpServletResponse response,
+            String uri,
+            String redirectLocation,
+            String jsonMessage) throws IOException {
+        if (session != null) {
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        if (uri.startsWith("/api/")) {
+            writeJsonError(response, HttpStatus.UNAUTHORIZED, jsonMessage);
+        } else {
+            response.sendRedirect(redirectLocation);
+        }
     }
 
     private static boolean isStaffUser(User user, Authentication auth) {
