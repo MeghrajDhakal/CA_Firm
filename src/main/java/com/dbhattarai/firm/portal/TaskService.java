@@ -1,11 +1,13 @@
 package com.dbhattarai.firm.portal;
 
+import com.dbhattarai.firm.practice.NotificationOutboxService;
 import com.dbhattarai.firm.security.AuditService;
 import com.dbhattarai.firm.security.FirmUserDetails;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -23,18 +25,24 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
+    private final NotificationOutboxService notificationOutboxService;
     private final AuditService auditService;
+    private final int maxActivePerEmployee;
 
     public TaskService(
         TaskRepository taskRepository,
         ClientRepository clientRepository,
         UserRepository userRepository,
-        AuditService auditService
+        NotificationOutboxService notificationOutboxService,
+        AuditService auditService,
+        @Value("${app.tasks.max-active-per-employee:10}") int maxActivePerEmployee
     ) {
         this.taskRepository = taskRepository;
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
+        this.notificationOutboxService = notificationOutboxService;
         this.auditService = auditService;
+        this.maxActivePerEmployee = Math.max(1, maxActivePerEmployee);
     }
 
     /**
@@ -121,6 +129,14 @@ public class TaskService {
         task.setBillingStatus(BillingStatus.UNBILLED);
 
         Task saved = taskRepository.save(task);
+        if (assignee != null) {
+            notificationOutboxService.enqueueTaskAssignedAlert(
+                saved.getId(),
+                saved.getTitle(),
+                saved.getDeadline(),
+                assignee.getUsername()
+            );
+        }
         auditService.record(
             "TASK_CREATED",
             "TASK",
@@ -133,12 +149,21 @@ public class TaskService {
     }
 
     /**
-     * Atomically claims an open-pool task using a single conditional UPDATE query.
+     * Atomically claims an open-pool task after enforcing the per-employee active work cap under a row lock.
      */
     @Transactional
     public EmployeeTaskDto claimTask(Long taskId, Authentication authentication) {
         Actor actor = resolveActor(authentication);
-        User assignee = resolveEligibleAssignee(actor.userId());
+        User assignee = userRepository.findByIdForUpdate(actor.userId())
+            .orElseThrow(() -> new IllegalArgumentException("Assignee user does not exist: " + actor.userId()));
+        validateEligibleAssignee(assignee);
+
+        long activeCount = taskRepository.countByAssignedToIdAndStatusNot(assignee.getId(), TaskStatus.COMPLETED);
+        if (activeCount >= maxActivePerEmployee) {
+            throw new ConflictException(
+                "Active task limit reached (" + maxActivePerEmployee + "); complete an existing task before claiming more"
+            );
+        }
 
         int updated = taskRepository.claimOpenTask(taskId, assignee, TaskStatus.COMPLETED, Instant.now());
         if (updated == 0) {
@@ -222,6 +247,14 @@ public class TaskService {
         User nextAssignee = resolveEligibleAssignee(nextAssigneeId);
         task.setAssignedTo(nextAssignee);
         Task saved = taskRepository.save(task);
+        if (previous == null || !previous.getId().equals(nextAssignee.getId())) {
+            notificationOutboxService.enqueueTaskAssignedAlert(
+                saved.getId(),
+                saved.getTitle(),
+                saved.getDeadline(),
+                nextAssignee.getUsername()
+            );
+        }
         String toLabel = nextAssignee.getUsername() + " (#" + nextAssignee.getId() + ")";
         auditService.record(
             "TASK_ASSIGNED",
@@ -306,6 +339,10 @@ public class TaskService {
         }
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException("Assignee user does not exist: " + userId));
+        return validateEligibleAssignee(user);
+    }
+
+    private static User validateEligibleAssignee(User user) {
         if (!user.isEnabled()) {
             throw new IllegalArgumentException("Cannot assign task to a disabled user");
         }

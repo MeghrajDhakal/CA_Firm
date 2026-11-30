@@ -1,5 +1,6 @@
 package com.dbhattarai.firm.portal;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller for admin team management and user password rotation under {@code /api/portal/**}.
+ * REST controller for admin team management, MFA resets, and password rotation under {@code /api/portal/**}.
  */
 @RestController
 @RequestMapping("/api/portal")
@@ -58,11 +59,24 @@ public class UserController {
         return ResponseEntity.ok(Map.of("success", true));
     }
 
+    @PostMapping("/users/{id}/mfa/reset")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<StaffUserDto> resetUserMfa(
+            @PathVariable Long id,
+            @RequestBody(required = false) MfaResetRequest request,
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+        String verificationCode = request != null ? request.currentCode() : null;
+        return ResponseEntity.ok(
+                userService.resetUserMfa(id, verificationCode, authentication, httpRequest));
+    }
+
     @PostMapping("/me/password")
     public ResponseEntity<Map<String, Object>> changeOwnPassword(
             @Valid @RequestBody ChangeOwnPasswordRequest request,
-            Authentication authentication) {
-        userService.changeOwnPassword(request, authentication);
-        return ResponseEntity.ok(Map.of("success", true));
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+        String nextUrl = userService.changeOwnPassword(request, authentication, httpRequest);
+        return ResponseEntity.ok(Map.of("success", true, "nextUrl", nextUrl));
     }
 }

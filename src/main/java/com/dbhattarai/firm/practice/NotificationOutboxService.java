@@ -2,6 +2,7 @@ package com.dbhattarai.firm.practice;
 
 import com.dbhattarai.firm.security.AuditService;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +60,33 @@ public class NotificationOutboxService {
         entry.setStatus("PENDING");
         entry.setReferenceType("QUICK_CALLBACK");
         entry.setReferenceId(callbackId);
+        outboxRepository.save(entry);
+    }
+
+    /**
+     * Queues a non-PII internal notification when an administrator assigns or reassigns a task
+     * to a staff user. Client PII and financial amounts are strictly excluded.
+     */
+    @Transactional
+    public void enqueueTaskAssignedAlert(
+            Long taskId,
+            String taskTitle,
+            LocalDate deadline,
+            String assigneeUsername) {
+        String cleanTitle = taskTitle != null ? taskTitle.trim() : "Task #" + taskId;
+        String dueLabel = deadline != null ? deadline.toString() : "unscheduled";
+        String summary = "Task assigned: " + cleanTitle + ", due " + dueLabel;
+        if (summary.length() > 180) {
+            summary = summary.substring(0, 177) + "...";
+        }
+        NotificationOutbox entry = new NotificationOutbox();
+        entry.setChannel("INTERNAL");
+        entry.setRecipient(assigneeUsername != null ? assigneeUsername.trim() : "staff");
+        entry.setSubject(summary);
+        entry.setPayload("TaskId=" + taskId + " | " + summary);
+        entry.setStatus("PENDING");
+        entry.setReferenceType("TASK_ASSIGNMENT");
+        entry.setReferenceId(String.valueOf(taskId));
         outboxRepository.save(entry);
     }
 

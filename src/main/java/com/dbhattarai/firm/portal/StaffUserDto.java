@@ -1,7 +1,9 @@
 package com.dbhattarai.firm.portal;
 
+import java.time.Instant;
+
 /**
- * Staff user summary DTO excluding password hashes and TOTP secrets.
+ * Staff user summary DTO excluding password hashes, TOTP secrets, and recovery codes.
  */
 public record StaffUserDto(
     Long id,
@@ -10,6 +12,8 @@ public record StaffUserDto(
     String role,
     boolean enabled,
     boolean mfaEnabled,
+    boolean mustChangePassword,
+    Instant tempPasswordExpiresAt,
     long openTaskCount
 ) {
     public static StaffUserDto from(User user, long openTaskCount) {
@@ -20,6 +24,8 @@ public record StaffUserDto(
             user.getRole(),
             user.isEnabled(),
             user.isMfaEnabled(),
+            user.isMustChangePassword(),
+            user.getTempPasswordExpiresAt(),
             openTaskCount
         );
     }
