@@ -279,7 +279,11 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
                 })
                 .param("code", empCode))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/portal"));
+            .andExpect(redirectedUrl("/portal/mfa/recovery"));
+
+        mockMvc.perform(get("/portal/mfa/recovery").session(empSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("mfaRecoveryCodesList")));
 
         mockMvc.perform(get("/portal").session(empSession))
             .andExpect(status().isOk())
@@ -737,25 +741,24 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
             .findFirst().orElseThrow();
         assertThat(legacyLoaded.getPan()).isEqualTo("LEGACY123A");
 
-        // Verify proxy-aware rate limiting honors CF-Connecting-IP ONLY from trusted proxy CIDR
+        // Verify ClientIpResolver-based rate limiting uses remoteAddr after proxy translation and ignores raw CF headers
         RateLimitService isolatedLimiter = new RateLimitService(2, 60);
-        PublicPostRateLimitFilter proxyFilter = new PublicPostRateLimitFilter(isolatedLimiter, true);
-        assertThat(proxyFilter).isNotNull();
-        org.springframework.mock.web.MockHttpServletRequest cfReq1 = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/consultations/book");
-        cfReq1.setRemoteAddr("127.0.0.1");
-        cfReq1.addHeader("CF-Connecting-IP", "198.51.100.99");
-        org.springframework.mock.web.MockHttpServletRequest cfReq2 = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/consultations/book");
-        cfReq2.setRemoteAddr("127.0.0.1");
-        cfReq2.addHeader("CF-Connecting-IP", "198.51.100.100");
+        PublicPostRateLimitFilter rateLimitFilter = new PublicPostRateLimitFilter(isolatedLimiter);
+        org.springframework.mock.web.MockHttpServletRequest reqIp1 = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/consultations/book");
+        reqIp1.setRemoteAddr("198.51.100.99");
+        reqIp1.addHeader("CF-Connecting-IP", "203.0.113.1");
+        org.springframework.mock.web.MockHttpServletRequest reqIp2 = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/consultations/book");
+        reqIp2.setRemoteAddr("198.51.100.100");
+        reqIp2.addHeader("CF-Connecting-IP", "203.0.113.1");
         org.springframework.mock.web.MockFilterChain chain = new org.springframework.mock.web.MockFilterChain();
-        proxyFilter.doFilter(cfReq1, new org.springframework.mock.web.MockHttpServletResponse(), (req, res) -> {});
-        proxyFilter.doFilter(cfReq1, new org.springframework.mock.web.MockHttpServletResponse(), (req, res) -> {});
-        org.springframework.mock.web.MockHttpServletResponse blockedCfRes = new org.springframework.mock.web.MockHttpServletResponse();
-        proxyFilter.doFilter(cfReq1, blockedCfRes, chain);
-        assertThat(blockedCfRes.getStatus()).isEqualTo(429);
-        org.springframework.mock.web.MockHttpServletResponse otherCfRes = new org.springframework.mock.web.MockHttpServletResponse();
-        proxyFilter.doFilter(cfReq2, otherCfRes, (req, res) -> {});
-        assertThat(otherCfRes.getStatus()).isEqualTo(200);
+        rateLimitFilter.doFilter(reqIp1, new org.springframework.mock.web.MockHttpServletResponse(), (req, res) -> {});
+        rateLimitFilter.doFilter(reqIp1, new org.springframework.mock.web.MockHttpServletResponse(), (req, res) -> {});
+        org.springframework.mock.web.MockHttpServletResponse blockedRes = new org.springframework.mock.web.MockHttpServletResponse();
+        rateLimitFilter.doFilter(reqIp1, blockedRes, chain);
+        assertThat(blockedRes.getStatus()).isEqualTo(429);
+        org.springframework.mock.web.MockHttpServletResponse otherIpRes = new org.springframework.mock.web.MockHttpServletResponse();
+        rateLimitFilter.doFilter(reqIp2, otherIpRes, (req, res) -> {});
+        assertThat(otherIpRes.getStatus()).isEqualTo(200);
 
         // Verify AdminBootstrapRunner provisions initial ROLE_ADMIN on empty database
         vaultDocumentRepository.deleteAll();
