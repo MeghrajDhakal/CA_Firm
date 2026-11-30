@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * In-memory fixed-window / token-bucket rate limiter keyed by client IP and bucket name.
+ * In-memory fixed-window rate limiter keyed by client key and bucket name.
  */
 @Service
 public class RateLimitService {
@@ -33,20 +33,30 @@ public class RateLimitService {
     }
 
     public RateLimitDecision tryConsume(String clientKey, String bucketName) {
+        return tryConsume(clientKey, bucketName, this.capacity, this.windowSeconds);
+    }
+
+    public RateLimitDecision tryConsume(
+            String clientKey,
+            String bucketName,
+            int overrideCapacity,
+            long overrideWindowSeconds) {
+        int maxCount = Math.max(1, overrideCapacity);
+        long winSec = Math.max(1L, overrideWindowSeconds);
         String safeKey = (clientKey == null || clientKey.isBlank()) ? "unknown" : clientKey.trim();
         String compositeKey = bucketName + "|" + safeKey;
         long nowEpochSec = Instant.now(clock).getEpochSecond();
 
         WindowCounter counter = counters.compute(compositeKey, (key, existing) -> {
-            if (existing == null || nowEpochSec - existing.windowStartEpochSec() >= windowSeconds) {
+            if (existing == null || nowEpochSec - existing.windowStartEpochSec() >= winSec) {
                 return new WindowCounter(nowEpochSec, 1);
             }
             return new WindowCounter(existing.windowStartEpochSec(), existing.count() + 1);
         });
 
-        boolean allowed = counter.count() <= capacity;
-        long retryAfter = Math.max(1L, windowSeconds - (nowEpochSec - counter.windowStartEpochSec()));
-        long remaining = Math.max(0L, capacity - counter.count());
+        boolean allowed = counter.count() <= maxCount;
+        long retryAfter = Math.max(1L, winSec - (nowEpochSec - counter.windowStartEpochSec()));
+        long remaining = Math.max(0L, maxCount - counter.count());
         return new RateLimitDecision(allowed, remaining, retryAfter);
     }
 

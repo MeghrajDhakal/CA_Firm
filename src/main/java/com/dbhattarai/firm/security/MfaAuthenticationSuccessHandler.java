@@ -12,8 +12,8 @@ import org.springframework.security.web.authentication.SavedRequestAwareAuthenti
 import org.springframework.stereotype.Component;
 
 /**
- * Enforces TOTP MFA transition on portal login: sets positive {@link #MFA_VERIFIED_ATTR}
- * only when MFA is not enabled on the account, or redirects MFA-enrolled users to {@code /portal/mfa}.
+ * Forces staff accounts ({@code ROLE_ADMIN}, {@code ROLE_EMPLOYEE}) to {@code /portal/mfa}
+ * for either TOTP verification (when enrolled) or mandatory TOTP enrollment (when not yet enrolled).
  */
 @Component
 public class MfaAuthenticationSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
@@ -33,15 +33,15 @@ public class MfaAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
             HttpServletRequest request,
             HttpServletResponse response,
             Authentication authentication) throws ServletException, IOException {
-        boolean mfaRequired = userRepository.findByUsername(authentication.getName())
-                .map(User::isMfaEnabled)
-                .orElse(false);
+        User user = userRepository.findByUsernameIgnoreCase(authentication.getName()).orElse(null);
+        boolean isStaff = user != null && ("ROLE_ADMIN".equals(user.getRole()) || "ROLE_EMPLOYEE".equals(user.getRole()));
+        boolean mfaRequired = user != null && (user.isMfaEnabled() || isStaff);
 
         HttpSession session = request.getSession(true);
         if (mfaRequired) {
             Long userId = (authentication.getPrincipal() instanceof FirmUserDetails details)
                     ? details.getId()
-                    : userRepository.findByUsername(authentication.getName()).map(User::getId).orElse(-1L);
+                    : user.getId();
             session.removeAttribute(MFA_VERIFIED_ATTR);
             session.setAttribute(MFA_PENDING_ATTR, userId);
             getRedirectStrategy().sendRedirect(request, response, "/portal/mfa");

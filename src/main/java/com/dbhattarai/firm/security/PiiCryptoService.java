@@ -1,11 +1,14 @@
 package com.dbhattarai.firm.security;
 
 import jakarta.annotation.PostConstruct;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,14 +28,15 @@ import org.springframework.stereotype.Service;
 
 /**
  * Provides versioned AES-256-GCM field/file encryption at rest and independent HMAC-SHA256
- * blind indexing. Supports multi-key decryption ({@code v1:}, {@code v2:}, ...) for key rotation
- * and tolerates unencrypted legacy plaintext rows during Flyway V1->V2 migration while failing
- * fast at startup if production encryption keys or HMAC pepper are missing.
+ * blind indexing. Always encrypts string inputs unconditionally (never skipping strings that
+ * happen to start with a version prefix) and prefixes vault binary blobs with their active
+ * key version so key rotation never breaks previously encrypted documents.
  */
 @Service
 public class PiiCryptoService {
 
     public static final String CIPHERTEXT_PREFIX = "v1:";
+    private static final byte[] BLOB_MAGIC = new byte[]{'D', 'B', 'E', 'N', 'C', 0};
     private static final Pattern VERSIONED_PREFIX_PATTERN = Pattern.compile("^(v\\d+):(.*)$", Pattern.DOTALL);
     private static final String AES_GCM_TRANSFORM = "AES/GCM/NoPadding";
     private static final int GCM_IV_LENGTH = 12;
@@ -80,16 +84,15 @@ public class PiiCryptoService {
         return activeKeyVersion;
     }
 
+    /**
+     * Always encrypts the supplied plaintext string under the active AES-256-GCM key,
+     * regardless of its contents (never skips inputs that start with e.g. {@code v1:}).
+     */
     public String encrypt(String plaintext) {
         if (plaintext == null) {
             return null;
         }
-        Matcher matcher = VERSIONED_PREFIX_PATTERN.matcher(plaintext);
-        if (matcher.matches() && matcher.group(1).equals(activeKeyVersion)) {
-            return plaintext;
-        }
-        String effectivePlaintext = matcher.matches() ? decrypt(plaintext) : plaintext;
-        byte[] encrypted = encryptBytes(effectivePlaintext.getBytes(StandardCharsets.UTF_8));
+        byte[] encrypted = encryptBytes(plaintext.getBytes(StandardCharsets.UTF_8));
         return activeKeyVersion + ":" + Base64.getEncoder().encodeToString(encrypted);
     }
 
@@ -99,7 +102,7 @@ public class PiiCryptoService {
         }
         Matcher matcher = VERSIONED_PREFIX_PATTERN.matcher(storedValue);
         if (!matcher.matches()) {
-            // Legacy pre-V2 plaintext row compatibility: reads seamlessly without crashing
+            // Legacy pre-V2 plaintext row compatibility
             return storedValue;
         }
         String keyVersion = matcher.group(1);
@@ -118,8 +121,7 @@ public class PiiCryptoService {
             return null;
         }
         String plaintext = decrypt(storedValue);
-        byte[] encrypted = encryptBytes(plaintext.getBytes(StandardCharsets.UTF_8));
-        return activeKeyVersion + ":" + Base64.getEncoder().encodeToString(encrypted);
+        return encrypt(plaintext);
     }
 
     public boolean needsReencryption(String storedValue) {
@@ -146,8 +148,90 @@ public class PiiCryptoService {
         }
     }
 
+    /**
+     * Encrypts binary vault blobs prefixed with {@code DBENC\0<verLen><version>} so rotated keys
+     * continue decrypting older files cleanly.
+     */
+    public byte[] encryptVersionedBlob(byte[] plaintextBytes) {
+        byte[] versionBytes = activeKeyVersion.getBytes(StandardCharsets.UTF_8);
+        if (versionBytes.length == 0 || versionBytes.length > 127) {
+            throw new IllegalStateException("Invalid encryption key version length");
+        }
+        byte[] encryptedPayload = encryptBytes(plaintextBytes);
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream(
+                BLOB_MAGIC.length + 1 + versionBytes.length + encryptedPayload.length)) {
+            out.write(BLOB_MAGIC);
+            out.write(versionBytes.length);
+            out.write(versionBytes);
+            out.write(encryptedPayload);
+            return out.toByteArray();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to serialize versioned vault blob", ex);
+        }
+    }
+
+    /**
+     * Decrypts a versioned vault blob using its tagged key version, falling back gracefully for
+     * legacy untagged blobs by trying {@code v1} and any configured ring keys.
+     */
+    public byte[] decryptVersionedBlob(byte[] storedBytes) {
+        Objects.requireNonNull(storedBytes, "storedBytes must not be null");
+        if (hasBlobMagic(storedBytes)) {
+            if (storedBytes.length <= BLOB_MAGIC.length + 2) {
+                throw new IllegalArgumentException("Corrupt versioned vault blob header");
+            }
+            int versionLen = storedBytes[BLOB_MAGIC.length] & 0xFF;
+            int headerLen = BLOB_MAGIC.length + 1 + versionLen;
+            if (versionLen == 0 || storedBytes.length <= headerLen + GCM_IV_LENGTH) {
+                throw new IllegalArgumentException("Invalid versioned vault blob payload");
+            }
+            String keyVersion = new String(
+                    storedBytes, BLOB_MAGIC.length + 1, versionLen, StandardCharsets.UTF_8);
+            SecretKey key = keyRing.get(keyVersion);
+            if (key == null) {
+                throw new IllegalStateException(
+                        "No decryption key configured in key ring for blob version: " + keyVersion);
+            }
+            byte[] payload = Arrays.copyOfRange(storedBytes, headerLen, storedBytes.length);
+            return decryptBytesWithKey(payload, key);
+        }
+
+        // Legacy untagged blob fallback: try v1 first, then remaining ring keys
+        SecretKey v1Key = keyRing.get("v1");
+        if (v1Key != null) {
+            try {
+                return decryptBytesWithKey(storedBytes, v1Key);
+            } catch (IllegalStateException ignored) {
+                // Try remaining keys in keyRing below
+            }
+        }
+        for (Map.Entry<String, SecretKey> entry : keyRing.entrySet()) {
+            if ("v1".equals(entry.getKey())) {
+                continue;
+            }
+            try {
+                return decryptBytesWithKey(storedBytes, entry.getValue());
+            } catch (IllegalStateException ignored) {
+                // Try next key
+            }
+        }
+        throw new IllegalStateException("Failed to decrypt legacy vault blob with configured keys");
+    }
+
     public byte[] decryptBytes(byte[] ivAndCiphertext) {
         return decryptBytesWithKey(ivAndCiphertext, activeAesKey);
+    }
+
+    private static boolean hasBlobMagic(byte[] data) {
+        if (data.length < BLOB_MAGIC.length) {
+            return false;
+        }
+        for (int i = 0; i < BLOB_MAGIC.length; i++) {
+            if (data[i] != BLOB_MAGIC[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private byte[] decryptBytesWithKey(byte[] ivAndCiphertext, SecretKey key) {
@@ -168,10 +252,6 @@ public class PiiCryptoService {
         }
     }
 
-    /**
-     * Computes a deterministic normalized HMAC-SHA256 hex digest for blind indexing
-     * using an independent HMAC pepper so AES key rotation never breaks lookups.
-     */
     public String hmacSha256(String value) {
         if (value == null || value.isBlank()) {
             return null;

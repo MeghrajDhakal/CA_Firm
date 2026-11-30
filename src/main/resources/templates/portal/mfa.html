@@ -12,16 +12,28 @@
     <div class="container container-narrow">
       <div class="section-head section-head--centered">
         <div class="eyebrow">
-          <span>Second-Factor Verification</span>
+          <span th:text="${enrollmentMode} ? 'Mandatory Staff MFA Setup' : 'Second-Factor Verification'">Second-Factor Verification</span>
         </div>
-        <h1 class="section-title">TOTP Authenticator Challenge</h1>
+        <h1 class="section-title" th:text="${enrollmentMode} ? 'Enroll TOTP Authenticator' : 'TOTP Authenticator Challenge'">TOTP Authenticator Challenge</h1>
         <p class="section-subtitle">
-          Enter the 6-digit time-based verification code from your authenticator app for
+          <span th:if="${enrollmentMode}">
+            Configure your authenticator app using the setup key below, then submit the 6-digit verification code for
+          </span>
+          <span th:unless="${enrollmentMode}">
+            Enter the 6-digit time-based verification code from your authenticator app for
+          </span>
           <strong th:text="${username}">staff</strong>.
         </p>
       </div>
 
       <div class="booking-card">
+        <div th:if="${enrollmentMode}" class="summary-box" style="margin-bottom:1.25rem;" id="mfaEnrollmentBox">
+          <p class="field-label" style="margin-bottom:0.35rem;">Authenticator Setup Key (Base32)</p>
+          <p><code id="mfaEnrollmentSecret" th:text="${enrollmentSecret}">SECRET</code></p>
+          <p class="field-hint" style="margin-top:0.5rem;">OTPAuth URI (copy into authenticator if not scanning QR):</p>
+          <p style="word-break:break-all;font-size:0.8rem;"><code id="mfaOtpAuthUri" th:text="${otpauthUri}">otpauth://...</code></p>
+        </div>
+
         <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
           <span>Invalid or expired 6-digit verification code.</span>
         </div>
@@ -44,7 +56,7 @@
 
           <div class="booking-submit-row">
             <button type="submit" class="btn btn-primary" id="portalMfaSubmitBtn">
-              <span>Verify &amp; Continue</span>
+              <span th:text="${enrollmentMode} ? 'Activate MFA &amp; Enter Portal' : 'Verify &amp; Continue'">Verify &amp; Continue</span>
             </button>
           </div>
         </form>

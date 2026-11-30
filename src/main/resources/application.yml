@@ -52,6 +52,9 @@ app:
     public-post:
       capacity: ${PUBLIC_POST_RATE_LIMIT:5}
       window-seconds: ${PUBLIC_POST_RATE_WINDOW_SECONDS:600}
+    auth:
+      capacity: ${AUTH_RATE_LIMIT:5}
+      window-seconds: ${AUTH_RATE_WINDOW_SECONDS:300}
   security:
     active-key-version: ${APP_ACTIVE_KEY_VERSION:v1}
     pii-encryption-key: ${APP_PII_ENCRYPTION_KEY:}

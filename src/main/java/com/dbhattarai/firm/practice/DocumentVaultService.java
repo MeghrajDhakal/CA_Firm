@@ -129,7 +129,7 @@ public class DocumentVaultService {
             throw new IllegalStateException("Invalid storage path resolution");
         }
 
-        byte[] encryptedBytes = piiCryptoService.encryptBytes(rawBytes);
+        byte[] encryptedBytes = piiCryptoService.encryptVersionedBlob(rawBytes);
         try {
             Files.createDirectories(storageDir);
             Files.write(targetPath, encryptedBytes);
@@ -184,7 +184,7 @@ public class DocumentVaultService {
         byte[] decryptedBytes;
         try {
             byte[] encryptedBytes = Files.readAllBytes(storedPath);
-            decryptedBytes = piiCryptoService.decryptBytes(encryptedBytes);
+            decryptedBytes = piiCryptoService.decryptVersionedBlob(encryptedBytes);
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to read vault document", ex);
         }
@@ -237,7 +237,7 @@ public class DocumentVaultService {
         }
         byte[] decryptedBytes;
         try {
-            decryptedBytes = piiCryptoService.decryptBytes(Files.readAllBytes(storedPath));
+            decryptedBytes = piiCryptoService.decryptVersionedBlob(Files.readAllBytes(storedPath));
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to read vault document", ex);
         }
@@ -276,7 +276,7 @@ public class DocumentVaultService {
         if (!targetPath.startsWith(storageDir)) {
             throw new IllegalStateException("Invalid storage path resolution");
         }
-        byte[] encryptedBytes = piiCryptoService.encryptBytes(rawBytes);
+        byte[] encryptedBytes = piiCryptoService.encryptVersionedBlob(rawBytes);
         try {
             Files.createDirectories(storageDir);
             Files.write(targetPath, encryptedBytes);

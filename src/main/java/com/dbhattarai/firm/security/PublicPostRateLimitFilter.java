@@ -5,17 +5,12 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Enforces per-IP rate limiting on public consultation POST endpoints and public AI assistant endpoints.
- * Resolves the real client IP via {@code request.getRemoteAddr()} (backed by Spring/Tomcat native
- * forwarded-header support behind Nginx) and optionally {@code CF-Connecting-IP} only when the
- * immediate peer is a loopback or private proxy address.
  */
 public class PublicPostRateLimitFilter extends OncePerRequestFilter {
 
@@ -49,7 +44,7 @@ public class PublicPostRateLimitFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        String clientIp = resolveClientIp(request);
+        String clientIp = ClientIpResolver.resolveClientIp(request, trustCloudflareHeader);
         String bucket = request.getRequestURI().startsWith("/api/assistant/")
                 ? "public-assistant"
                 : "public-consultation-post";
@@ -68,28 +63,5 @@ public class PublicPostRateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String remoteAddr = request.getRemoteAddr();
-        if (trustCloudflareHeader && isTrustedPrivateProxy(remoteAddr)) {
-            String cfIp = request.getHeader("CF-Connecting-IP");
-            if (cfIp != null && !cfIp.isBlank() && !cfIp.contains(",")) {
-                return cfIp.trim();
-            }
-        }
-        return remoteAddr != null ? remoteAddr : "unknown";
-    }
-
-    private static boolean isTrustedPrivateProxy(String ip) {
-        if (ip == null || ip.isBlank()) {
-            return false;
-        }
-        try {
-            InetAddress addr = InetAddress.getByName(ip.trim());
-            return addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isLinkLocalAddress();
-        } catch (UnknownHostException ex) {
-            return false;
-        }
     }
 }

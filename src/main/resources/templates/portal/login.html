@@ -24,6 +24,9 @@
         <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
           <span>Invalid username or password. Please try again.</span>
         </div>
+        <div th:if="${param.disabled}" class="status-pill status-pill--critical" role="alert">
+          <span>Your portal account has been disabled by an administrator.</span>
+        </div>
         <div th:if="${param.logout}" class="status-pill status-pill--open" role="status">
           <span>You have been signed out cleanly.</span>
         </div>

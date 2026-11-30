@@ -44,8 +44,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Spring Security configuration enforcing RBAC, CSRF on session-based APIs,
- * dynamic CSP nonces, proxy-aware rate limiting, fail-closed TOTP MFA (with HTTP Basic disabled),
- * Argon2id password hashing, strict CORS, and security headers.
+ * dynamic CSP nonces, proxy-aware rate limiting (public + login/MFA), fail-closed TOTP MFA,
+ * immediate disabled-user revocation, Argon2id password hashing, and strict CORS.
  */
 @Configuration
 @EnableWebSecurity
@@ -54,24 +54,33 @@ public class SecurityConfig {
 
     private final ObjectProvider<ObjectMapper> objectMapperProvider;
     private final RateLimitService rateLimitService;
+    private final AuditService auditService;
     private final MfaAuthenticationSuccessHandler mfaAuthenticationSuccessHandler;
     private final UserRepository userRepository;
     private final boolean trustCloudflareHeader;
+    private final int authRateLimitCapacity;
+    private final long authRateLimitWindowSeconds;
     private final List<String> allowedOrigins;
 
     public SecurityConfig(
             ObjectProvider<ObjectMapper> objectMapperProvider,
             RateLimitService rateLimitService,
+            AuditService auditService,
             MfaAuthenticationSuccessHandler mfaAuthenticationSuccessHandler,
             UserRepository userRepository,
             @Value("${app.rate-limit.trust-cloudflare-header:false}") boolean trustCloudflareHeader,
+            @Value("${app.rate-limit.auth.capacity:5}") int authRateLimitCapacity,
+            @Value("${app.rate-limit.auth.window-seconds:300}") long authRateLimitWindowSeconds,
             @Value("${app.cors.allowed-origins:http://localhost:3000,https://dbhattarai.co.in,https://www.dbhattarai.co.in}")
             String allowedOriginsRaw) {
         this.objectMapperProvider = objectMapperProvider;
         this.rateLimitService = rateLimitService;
+        this.auditService = auditService;
         this.mfaAuthenticationSuccessHandler = mfaAuthenticationSuccessHandler;
         this.userRepository = userRepository;
         this.trustCloudflareHeader = trustCloudflareHeader;
+        this.authRateLimitCapacity = authRateLimitCapacity;
+        this.authRateLimitWindowSeconds = authRateLimitWindowSeconds;
         this.allowedOrigins = Arrays.stream(allowedOriginsRaw.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty() && !"*".equals(origin))
@@ -97,6 +106,14 @@ public class SecurityConfig {
             .addFilterBefore(new CspNonceFilter(), HeaderWriterFilter.class)
             .addFilterBefore(
                 new PublicPostRateLimitFilter(rateLimitService, trustCloudflareHeader),
+                UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(
+                new AuthRateLimitFilter(
+                    rateLimitService,
+                    auditService,
+                    trustCloudflareHeader,
+                    authRateLimitCapacity,
+                    authRateLimitWindowSeconds),
                 UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(new MfaEnforcementFilter(userRepository), AnonymousAuthenticationFilter.class)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -143,12 +160,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/consultations/book", "/api/consultations/quick-callback")
                 .permitAll()
                 .requestMatchers("/api/billing/**", "/api/consultations/inquiries", "/api/consultations/inquiries/**",
-                        "/api/portal/outbox/**", "/api/portal/audit-events", "/api/portal/udin/**", "/api/portal/clients/**")
+                        "/api/portal/outbox/**", "/api/portal/audit-events", "/api/portal/udin/**",
+                        "/api/portal/clients/**", "/api/portal/users/**")
                 .hasRole("ADMIN")
                 .requestMatchers("/api/portal/my/**").hasRole("CLIENT")
                 .requestMatchers("/api/portal/tasks/**", "/api/portal/engagements/**", "/api/portal/vault/**")
                 .hasAnyRole("ADMIN", "EMPLOYEE")
-                .requestMatchers("/portal", "/portal/**", "/api/portal/**").authenticated()
+                .requestMatchers("/portal", "/portal/**", "/api/portal/**", "/api/portal/me/password").authenticated()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
