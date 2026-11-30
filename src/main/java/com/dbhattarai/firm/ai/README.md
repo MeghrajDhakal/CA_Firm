@@ -70,6 +70,11 @@ public class PublicAdvisoryTools {
 }
 ```
 
+## Embedding Mode & Current RAG Limitations
+
+- `DeterministicEmbeddingService` generates 128-dimensional L2-normalized signed feature-hash vectors (tokens + character trigrams) so retrieval works offline and in CI without requiring external LLM API keys. Responses explicitly declare `"embeddingMode": "deterministic-feature-hash"`.
+- In Docker PostgreSQL 17 (`pgvector/pgvector:pg17`), `StatutoryRagService` queries native `pgvector` `<=>` cosine distance over `embedding_vec vector(128)`. For full dense semantic embeddings in production, plug a Spring AI `EmbeddingModel` (Gemini / OpenAI / Ollama) into `StatutoryRagService` and update vector dimensions accordingly.
+
 ## Security & Boundary Rules for Future AI Tools
 
 - **Public vs. Internal Separation**: Only `publicsite` advisory services (`ComplianceService`, `OfficeService`, `ConsultationService` intake methods) should be registered on public-facing AI assistants.
