@@ -10,13 +10,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dbhattarai.firm.portal.User;
-import com.dbhattarai.firm.security.FirmUserDetails;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -32,6 +33,9 @@ class EdgeCaseParitySuiteTest extends AbstractIntegrationTest {
 
     @Autowired
     private TemplateEngine templateEngine;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Test
     void suite1GatewayHardeningTraversalFirewallUnknownApiAndHeaders() throws Exception {
@@ -51,10 +55,15 @@ class EdgeCaseParitySuiteTest extends AbstractIntegrationTest {
         assertThat(malformedUrlResult.getResponse().getContentAsString())
                 .doesNotContain("URIError", "Exception", "at com.", "node_modules");
 
-        // 1.8 Unknown API route returns structured JSON (401 unauthenticated / 404 authenticated)
-        FirmUserDetails employee = new FirmUserDetails(
-                new User("edge.emp", "{argon2}hash", "Edge Tester", "ROLE_EMPLOYEE"));
-        mockMvc.perform(get("/api/nonexistent-endpoint").with(user(employee)))
+        // 1.8 Unknown API route returns structured JSON (401 unauthenticated / 404 authenticated with MFA)
+        User edgeUser = baseUserRepository.findByUsernameIgnoreCase("edge.emp")
+                .orElseGet(() -> baseUserRepository.save(new User(
+                        "edge.emp",
+                        passwordEncoder.encode("EdgePass#2026"),
+                        "Edge Tester",
+                        "ROLE_EMPLOYEE")));
+        MockHttpSession edgeSession = authenticateWithMfa(edgeUser, "EdgePass#2026", "198.51.100.51");
+        mockMvc.perform(get("/api/nonexistent-endpoint").session(edgeSession))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.success").value(false));

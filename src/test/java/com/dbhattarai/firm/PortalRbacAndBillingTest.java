@@ -248,71 +248,87 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
     @Test
     void formLoginAndPortalDashboardRespectRoleVisibility() throws Exception {
+        // Un-enrolled staff must complete mandatory TOTP enrollment before entering /portal
         MvcResult empLogin = mockMvc.perform(post("/portal/login")
                 .with(csrf())
+                .with(req -> {
+                    req.setRemoteAddr("198.51.100.1");
+                    return req;
+                })
                 .param("username", "associate.one")
                 .param("password", "StaffPass#2026"))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/portal"))
+            .andExpect(redirectedUrl("/portal/mfa"))
             .andReturn();
 
         MockHttpSession empSession = (MockHttpSession) empLogin.getRequest().getSession(false);
         assertThat(empSession).isNotNull();
 
+        mockMvc.perform(get("/portal/mfa").session(empSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("mfaEnrollmentSecret")));
+
+        User enrolledEmp = userRepository.findByUsernameIgnoreCase("associate.one").orElseThrow();
+        String empCode = totpMfaService.generateCurrentCode(enrolledEmp.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/portal/mfa")
+                .session(empSession)
+                .with(csrf())
+                .with(req -> {
+                    req.setRemoteAddr("198.51.100.1");
+                    return req;
+                })
+                .param("code", empCode))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal"));
+
         mockMvc.perform(get("/portal").session(empSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("associate.one")))
+            .andExpect(content().string(containsString("employeeOpenPoolCard")))
             .andExpect(content().string(not(containsString("portalAdminSection"))))
             .andExpect(content().string(not(containsString("/api/billing/invoices"))));
 
-        MvcResult adminLogin = mockMvc.perform(post("/portal/login")
-                .with(csrf())
-                .param("username", "partner.admin")
-                .param("password", "AdminPass#2026"))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/portal"))
-            .andReturn();
-
-        MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
-        assertThat(adminSession).isNotNull();
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "AdminPass#2026", "198.51.100.2");
 
         mockMvc.perform(get("/portal").session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("partner.admin")))
             .andExpect(content().string(containsString("portalAdminSection")))
+            .andExpect(content().string(containsString("adminAllTasksCard")))
+            .andExpect(content().string(containsString("adminTeamCard")))
             .andExpect(content().string(containsString("/api/billing/invoices")));
     }
 
     @Test
     void employeeRoleEnforces403AndStrictFieldIsolation() throws Exception {
-        FirmUserDetails empDetails = new FirmUserDetails(employeeA);
+        MockHttpSession empSession = authenticateWithMfa(employeeA, "StaffPass#2026", "198.51.100.3");
 
         // Forbidden endpoints for ROLE_EMPLOYEE
-        mockMvc.perform(get("/api/billing/invoices").with(user(empDetails)))
+        mockMvc.perform(get("/api/billing/invoices").session(empSession))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.success").value(false));
 
         mockMvc.perform(post("/api/billing/invoices")
-                .with(user(empDetails))
+                .session(empSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"clientId\":" + primaryClient.getId() + ",\"subtotal\":1000.00}"))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/billing/invoices/export-csv").with(user(empDetails)))
+        mockMvc.perform(get("/api/billing/invoices/export-csv").session(empSession))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/consultations/inquiries").with(user(empDetails)))
+        mockMvc.perform(get("/api/consultations/inquiries").session(empSession))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/portal/clients").with(user(empDetails)))
+        mockMvc.perform(get("/api/portal/clients").session(empSession))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/portal/audit-events").with(user(empDetails)))
+        mockMvc.perform(get("/api/portal/audit-events").session(empSession))
             .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/portal/tasks")
-                .with(user(empDetails))
+                .session(empSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
@@ -324,19 +340,19 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
             .andExpect(status().isForbidden());
 
         // Cross-employee task read & status patch must return 403
-        mockMvc.perform(get("/api/portal/tasks/{id}", employeeBTask.getId()).with(user(empDetails)))
+        mockMvc.perform(get("/api/portal/tasks/{id}", employeeBTask.getId()).session(empSession))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.success").value(false));
 
         mockMvc.perform(patch("/api/portal/tasks/{id}/status", employeeBTask.getId())
-                .with(user(empDetails))
+                .session(empSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"COMPLETED\"}"))
             .andExpect(status().isForbidden());
 
         // GET /api/portal/tasks returns ONLY employeeA's tasks and omits financial fields
-        MvcResult listResult = mockMvc.perform(get("/api/portal/tasks").with(user(empDetails)))
+        MvcResult listResult = mockMvc.perform(get("/api/portal/tasks").session(empSession))
             .andExpect(status().isOk())
             .andReturn();
         JsonNode tasksArray = objectMapper.readTree(listResult.getResponse().getContentAsString());
@@ -355,14 +371,14 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // Missing CSRF token on session API mutation must be rejected with 403
         mockMvc.perform(patch("/api/portal/tasks/{id}/status", employeeATask.getId())
-                .with(user(empDetails))
+                .session(empSession)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"UNDER_REVIEW\"}"))
             .andExpect(status().isForbidden());
 
         // Own task PATCH status with CSRF succeeds and continues to omit financial fields
         MvcResult patchResult = mockMvc.perform(patch("/api/portal/tasks/{id}/status", employeeATask.getId())
-                .with(user(empDetails))
+                .session(empSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"UNDER_REVIEW\"}"))
@@ -376,9 +392,12 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "associate.one", roles = "EMPLOYEE")
-    void withMockUserEmployeeAlsoEnforcesDtoIsolationAndBilling403() throws Exception {
-        MvcResult res = mockMvc.perform(get("/api/portal/tasks"))
+    void withMockUserWithoutMfaIsBlockedAndVerifiedEmployeeSessionEnforcesDtoIsolationAndBilling403() throws Exception {
+        mockMvc.perform(get("/api/portal/tasks").with(user("associate.one").roles("EMPLOYEE")))
+            .andExpect(status().isForbidden());
+
+        MockHttpSession empSession = authenticateWithMfa(employeeA, "StaffPass#2026", "198.51.100.4");
+        MvcResult res = mockMvc.perform(get("/api/portal/tasks").session(empSession))
             .andExpect(status().isOk())
             .andReturn();
         JsonNode arr = objectMapper.readTree(res.getResponse().getContentAsString());
@@ -387,13 +406,13 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         assertThat(arr.get(0).has("billingStatus")).isFalse();
         assertThat(arr.get(0).has("invoiceNumber")).isFalse();
 
-        mockMvc.perform(get("/api/billing/invoices"))
+        mockMvc.perform(get("/api/billing/invoices").session(empSession))
             .andExpect(status().isForbidden());
     }
 
     @Test
     void adminRoleSeesAdminTaskDtoCreatesTasksAndViewsInquiries() throws Exception {
-        FirmUserDetails adminDetails = new FirmUserDetails(adminUser);
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "AdminPass#2026", "198.51.100.5");
 
         Consultation c = new Consultation();
         c.setBookingId("DBC-2026-8888");
@@ -405,7 +424,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         c.setWhatsappUrl("https://wa.me/918798478199?text=test");
         consultationRepository.save(c);
 
-        MvcResult tasksRes = mockMvc.perform(get("/api/portal/tasks").with(user(adminDetails)))
+        MvcResult tasksRes = mockMvc.perform(get("/api/portal/tasks").session(adminSession))
             .andExpect(status().isOk())
             .andReturn();
         JsonNode tasksArr = objectMapper.readTree(tasksRes.getResponse().getContentAsString());
@@ -418,7 +437,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // Negative amount is rejected with 400
         mockMvc.perform(post("/api/portal/tasks")
-                .with(user(adminDetails))
+                .session(adminSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
@@ -431,7 +450,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // Valid admin task creation persists exact BigDecimal amount
         MvcResult createdTaskRes = mockMvc.perform(post("/api/portal/tasks")
-                .with(user(adminDetails))
+                .session(adminSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
@@ -447,7 +466,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         JsonNode createdTaskNode = objectMapper.readTree(createdTaskRes.getResponse().getContentAsString());
         assertThat(createdTaskNode.path("amount").decimalValue()).isEqualByComparingTo("7500.50");
 
-        mockMvc.perform(get("/api/consultations/inquiries").with(user(adminDetails)))
+        mockMvc.perform(get("/api/consultations/inquiries").session(adminSession))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.consultationsCount").value(1))
@@ -456,7 +475,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
     @Test
     void adminBillingPersistsBigDecimalPrecisionAndExportsValidXlsxAndCsv() throws Exception {
-        FirmUserDetails adminDetails = new FirmUserDetails(adminUser);
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "AdminPass#2026", "198.51.100.6");
 
         String createInvoiceJson = objectMapper.writeValueAsString(Map.of(
             "clientId", primaryClient.getId(),
@@ -470,14 +489,14 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // CSRF required for session-based billing mutations
         mockMvc.perform(post("/api/billing/invoices")
-                .with(user(adminDetails))
+                .session(adminSession)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createInvoiceJson))
             .andExpect(status().isForbidden());
 
         // 12345.67 * 18.00 / 100 = 2222.2206 -> 2222.22; total = 14567.89
         MvcResult createResult = mockMvc.perform(post("/api/billing/invoices")
-                .with(user(adminDetails))
+                .session(adminSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createInvoiceJson))
@@ -510,7 +529,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
             "gstRate", new BigDecimal("18.00")
         ));
         MvcResult roundingResult = mockMvc.perform(post("/api/billing/invoices")
-                .with(user(adminDetails))
+                .session(adminSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(roundingJson))
@@ -522,7 +541,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // Verify XLSX export via Apache POI XSSFWorkbook
         MvcResult xlsxResult = mockMvc.perform(get("/api/billing/invoices/{id}/export-xlsx", invoiceId)
-                .with(user(adminDetails)))
+                .session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
             .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("attachment")))
@@ -558,7 +577,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // Verify single-invoice CSV export via Apache Commons CSV
         MvcResult singleCsvResult = mockMvc.perform(get("/api/billing/invoices/{id}/export-csv", invoiceId)
-                .with(user(adminDetails)))
+                .session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith("text/csv"))
             .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("attachment")))
@@ -594,7 +613,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         // Verify all-invoices CSV export returns both persisted invoices
         MvcResult allCsvResult = mockMvc.perform(get("/api/billing/invoices/export-csv")
-                .with(user(adminDetails)))
+                .session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith("text/csv"))
             .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("invoices.csv")))
@@ -607,7 +626,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         }
 
         // Verify audit trail recorded billing & export events
-        mockMvc.perform(get("/api/portal/audit-events").with(user(adminDetails)))
+        mockMvc.perform(get("/api/portal/audit-events").session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("INVOICE_CREATED")))
             .andExpect(content().string(containsString("INVOICE_EXPORTED_XLSX")))

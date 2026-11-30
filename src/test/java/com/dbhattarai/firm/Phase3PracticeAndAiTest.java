@@ -42,6 +42,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
@@ -132,13 +133,13 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
 
     @Test
     void clientKycEngagementTrackerAndUdinMandateEnforcedEndToEnd() throws Exception {
-        FirmUserDetails adminDetails = new FirmUserDetails(adminUser);
-        FirmUserDetails empADetails = new FirmUserDetails(employeeA);
-        FirmUserDetails empBDetails = new FirmUserDetails(employeeB);
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "PartnerPass#2026", "198.51.100.21");
+        MockHttpSession empASession = authenticateWithMfa(employeeA, "AssocAPass#2026", "198.51.100.22");
+        MockHttpSession empBSession = authenticateWithMfa(employeeB, "AssocBPass#2026", "198.51.100.23");
 
         // 1. Update client KYC (validates TAN & encrypts sensitive identifiers)
         mockMvc.perform(patch("/api/portal/clients/{id}/kyc", client.getId())
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -159,7 +160,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
 
         // 2. Create Tax Audit (Sec 44AB) engagement assigned to employeeA
         MvcResult createEng = mockMvc.perform(post("/api/portal/engagements")
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -180,16 +181,16 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
                 .path("id").asLong();
 
         // 3. Employee isolation: employeeA sees 1 engagement, employeeB sees 0
-        mockMvc.perform(get("/api/portal/engagements").with(user(empADetails)))
+        mockMvc.perform(get("/api/portal/engagements").session(empASession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
-        mockMvc.perform(get("/api/portal/engagements").with(user(empBDetails)))
+        mockMvc.perform(get("/api/portal/engagements").session(empBSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
         // 4. employeeA can advance to IN_PREP, cannot close as FILED (403)
         mockMvc.perform(patch("/api/portal/engagements/{id}/status", engagementId)
-                        .with(user(empADetails))
+                        .session(empASession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"IN_PREP\"}"))
@@ -197,7 +198,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.status").value("IN_PREP"));
 
         mockMvc.perform(patch("/api/portal/engagements/{id}/status", engagementId)
-                        .with(user(empADetails))
+                        .session(empASession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"FILED\"}"))
@@ -205,7 +206,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
 
         // 5. Even ADMIN cannot mark TAX_AUDIT_44AB as FILED without registering UDIN first
         mockMvc.perform(patch("/api/portal/engagements/{id}/status", engagementId)
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"FILED\"}"))
@@ -214,7 +215,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
 
         // 6. Mismatched partner membership number rejected with 400
         mockMvc.perform(post("/api/portal/udin")
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -226,7 +227,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
 
         // 7. Register valid 18-digit ICAI UDIN & close engagement
         mockMvc.perform(post("/api/portal/udin")
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -239,7 +240,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.udin").value("26123456XYZ9876543"));
 
         mockMvc.perform(patch("/api/portal/engagements/{id}/status", engagementId)
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"FILED\"}"))
@@ -250,12 +251,12 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
 
     @Test
     void documentVaultEnforcesMagicBytesAes256GcmEncryptionAndRbac() throws Exception {
-        FirmUserDetails adminDetails = new FirmUserDetails(adminUser);
-        FirmUserDetails empADetails = new FirmUserDetails(employeeA);
-        FirmUserDetails empBDetails = new FirmUserDetails(employeeB);
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "PartnerPass#2026", "198.51.100.31");
+        MockHttpSession empASession = authenticateWithMfa(employeeA, "AssocAPass#2026", "198.51.100.32");
+        MockHttpSession empBSession = authenticateWithMfa(employeeB, "AssocBPass#2026", "198.51.100.33");
 
         MvcResult createEng = mockMvc.perform(post("/api/portal/engagements")
-                        .with(user(adminDetails))
+                        .session(adminSession)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -279,7 +280,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
                         .file(spoofedPdf)
                         .param("clientId", String.valueOf(client.getId()))
                         .param("engagementId", String.valueOf(engagementId))
-                        .with(user(empADetails))
+                        .session(empASession)
                         .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(containsString("magic")));
@@ -296,7 +297,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
                         .file(validPdf)
                         .param("clientId", String.valueOf(client.getId()))
                         .param("engagementId", String.valueOf(engagementId))
-                        .with(user(empADetails))
+                        .session(empASession)
                         .with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.originalFilename").value("gstr2b-reconciliation.pdf"))
@@ -314,11 +315,11 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
         assertThat(new String(onDiskBytes, StandardCharsets.ISO_8859_1)).doesNotContain("%PDF-1.4");
 
         // Unassigned employeeB is blocked (403)
-        mockMvc.perform(get("/api/portal/vault/documents/{id}/download", docId).with(user(empBDetails)))
+        mockMvc.perform(get("/api/portal/vault/documents/{id}/download", docId).session(empBSession))
                 .andExpect(status().isForbidden());
 
         // Assigned employeeA downloads exact decrypted bytes
-        mockMvc.perform(get("/api/portal/vault/documents/{id}/download", docId).with(user(empADetails)))
+        mockMvc.perform(get("/api/portal/vault/documents/{id}/download", docId).session(empASession))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("attachment")))
                 .andExpect(content().bytes(pdfBytes));
@@ -334,7 +335,7 @@ class Phase3PracticeAndAiTest extends AbstractIntegrationTest {
                         .file(eicarCsv)
                         .param("clientId", String.valueOf(client.getId()))
                         .param("engagementId", String.valueOf(engagementId))
-                        .with(user(empADetails))
+                        .session(empASession)
                         .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(containsString("Malware")));
