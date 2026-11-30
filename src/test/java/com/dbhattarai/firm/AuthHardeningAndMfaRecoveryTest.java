@@ -18,16 +18,24 @@ import com.dbhattarai.firm.portal.TaskRepository;
 import com.dbhattarai.firm.portal.User;
 import com.dbhattarai.firm.portal.UserRepository;
 import com.dbhattarai.firm.practice.EngagementRepository;
+import com.dbhattarai.firm.practice.NotificationOutbox;
 import com.dbhattarai.firm.practice.NotificationOutboxRepository;
 import com.dbhattarai.firm.practice.UdinRepository;
 import com.dbhattarai.firm.practice.VaultDocumentRepository;
 import com.dbhattarai.firm.security.AuditEvent;
 import com.dbhattarai.firm.security.AuditEventRepository;
+import com.dbhattarai.firm.security.AuditService;
+import com.dbhattarai.firm.security.AuthRateLimitFilter;
 import com.dbhattarai.firm.security.MfaRecoveryCode;
 import com.dbhattarai.firm.security.MfaRecoveryCodeRepository;
+import com.dbhattarai.firm.security.RateLimitService;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +43,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
@@ -59,6 +69,7 @@ class AuthHardeningAndMfaRecoveryTest extends AbstractIntegrationTest {
     @Autowired private VaultDocumentRepository vaultDocumentRepository;
     @Autowired private NotificationOutboxRepository outboxRepository;
     @Autowired private AuditEventRepository auditEventRepository;
+    @Autowired private AuditService auditService;
     @Autowired private PasswordEncoder passwordEncoder;
 
     @Value("${app.rate-limit.auth.user-ip-capacity:5}")
@@ -66,6 +77,9 @@ class AuthHardeningAndMfaRecoveryTest extends AbstractIntegrationTest {
 
     @Value("${app.rate-limit.auth.ip-capacity:30}")
     private int ipCapacity;
+
+    @Value("${app.rate-limit.auth.username-global-capacity:20}")
+    private int usernameGlobalCapacity;
 
     private User adminUser;
     private User employeeA;
@@ -402,6 +416,185 @@ class AuthHardeningAndMfaRecoveryTest extends AbstractIntegrationTest {
                 .param("code", freshCode))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/portal"));
+    }
+
+    @Test
+    void parallelBurstOfFortyWrongPasswordsAllowsAtMostFiveAuthFailuresAndReturns429ForRest() throws Exception {
+        int threads = 40;
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return mockMvc.perform(post("/portal/login").with(csrf())
+                            .with(req -> { req.setRemoteAddr("198.51.100.160"); return req; })
+                            .param("username", "associate.one")
+                            .param("password", "BurstWrongPass!"))
+                        .andReturn().getResponse().getStatus();
+                }));
+            }
+            ready.await();
+            start.countDown();
+
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get());
+            }
+
+            long authReached = statuses.stream().filter(s -> s == 302).count();
+            long throttled = statuses.stream().filter(s -> s == 429).count();
+            assertThat(authReached).isLessThanOrEqualTo(userIpCapacity);
+            assertThat(throttled).isGreaterThanOrEqualTo(threads - userIpCapacity);
+
+            long failedAudits = auditEventRepository.findAll().stream()
+                .filter(e -> "AUTH_LOGIN_FAILED".equals(e.getAction())
+                    && "associate.one".equals(e.getActorUsername()))
+                .count();
+            assertThat(failedAudits).isEqualTo(userIpCapacity);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        // Valid login for the same username from a different IP still succeeds
+        mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.161"); return req; })
+                .param("username", "associate.one")
+                .param("password", "StaffPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"));
+    }
+
+    @Test
+    void successfulLoginAfterTwoFailuresResetsBudgetAndMidRequestExceptionsDoNotLeakReservation() throws Exception {
+        // 2 wrong passwords followed by 1 valid login resets (associate.one, 198.51.100.162) to 0
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post("/portal/login").with(csrf())
+                    .with(req -> { req.setRemoteAddr("198.51.100.162"); return req; })
+                    .param("username", "associate.one")
+                    .param("password", "WrongTwice!"))
+                .andExpect(status().is3xxRedirection());
+        }
+        mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.162"); return req; })
+                .param("username", "associate.one")
+                .param("password", "StaffPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"));
+
+        // Must have full budget (5 failures) available again before 429
+        for (int i = 0; i < userIpCapacity; i++) {
+            mockMvc.perform(post("/portal/login").with(csrf())
+                    .with(req -> { req.setRemoteAddr("198.51.100.162"); return req; })
+                    .param("username", "associate.one")
+                    .param("password", "WrongAgain!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/portal/login?error"));
+        }
+        mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.162"); return req; })
+                .param("username", "associate.one")
+                .param("password", "StaffPass#2026"))
+            .andExpect(status().isTooManyRequests());
+
+        // Unit check on AuthRateLimitFilter exception refund safety (no leaked reservation on throw)
+        RateLimitService isolated = new RateLimitService(5, 60);
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(isolated, auditService, 5, 30, 900, 20, 900, 0);
+
+        MockHttpServletRequest reqAfterSuccessThrow = new MockHttpServletRequest("POST", "/portal/login");
+        reqAfterSuccessThrow.setRemoteAddr("198.51.100.163");
+        reqAfterSuccessThrow.setParameter("username", "partner.admin");
+        try {
+            filter.doFilter(reqAfterSuccessThrow, new MockHttpServletResponse(), (req, res) -> {
+                req.setAttribute(AuthRateLimitFilter.AUTH_OUTCOME_ATTR, AuthRateLimitFilter.AUTH_OUTCOME_SUCCESS);
+                throw new RuntimeException("Simulated mid-request error after auth success");
+            });
+        } catch (RuntimeException ignored) {
+            // Expected
+        }
+        assertThat(isolated.getCurrentCount(
+            RateLimitService.userIpKey("partner.admin", "198.51.100.163"),
+            AuthRateLimitFilter.LOGIN_USER_IP_BUCKET, 900)).isZero();
+        assertThat(isolated.getCurrentCount("198.51.100.163", AuthRateLimitFilter.LOGIN_IP_BUCKET, 900)).isZero();
+
+        MockHttpServletRequest reqBeforeOutcomeThrow = new MockHttpServletRequest("POST", "/portal/login");
+        reqBeforeOutcomeThrow.setRemoteAddr("198.51.100.163");
+        reqBeforeOutcomeThrow.setParameter("username", "partner.admin");
+        try {
+            filter.doFilter(reqBeforeOutcomeThrow, new MockHttpServletResponse(), (req, res) -> {
+                throw new RuntimeException("Simulated mid-request crash before auth completed");
+            });
+        } catch (RuntimeException ignored) {
+            // Expected
+        }
+        assertThat(isolated.getCurrentCount(
+            RateLimitService.userIpKey("partner.admin", "198.51.100.163"),
+            AuthRateLimitFilter.LOGIN_USER_IP_BUCKET, 900)).isZero();
+        assertThat(isolated.getCurrentCount("198.51.100.163", AuthRateLimitFilter.LOGIN_IP_BUCKET, 900)).isZero();
+    }
+
+    @Test
+    void distributedGuessingAcrossTwentyFiveIpsTriggersOneAlertAndProgressiveDelayWithoutLockingAdmin()
+            throws Exception {
+        String adminTotpSecret = totpMfaService.generateSecret();
+        adminUser.setTotpSecret(adminTotpSecret);
+        adminUser.setMfaEnabled(true);
+        userRepository.save(adminUser);
+
+        long lastElapsedMs = 0L;
+        int attempts = usernameGlobalCapacity + 5; // 25 failures from 25 distinct IPs
+        for (int i = 1; i <= attempts; i++) {
+            final String ip = "198.51.101." + i;
+            long startedNs = System.nanoTime();
+            mockMvc.perform(post("/portal/login").with(csrf())
+                    .with(req -> { req.setRemoteAddr(ip); return req; })
+                    .param("username", "partner.admin")
+                    .param("password", "DistributedWrong#" + i))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/portal/login?error"));
+            lastElapsedMs = (System.nanoTime() - startedNs) / 1_000_000L;
+        }
+
+        // Later attempts experience progressive delay (<= 3s), while alert + outbox fire strictly ONCE per window
+        assertThat(lastElapsedMs).isGreaterThanOrEqualTo(400L).isLessThanOrEqualTo(3900L);
+
+        List<AuditEvent> distributedAlerts = auditEventRepository.findAll().stream()
+            .filter(e -> "AUTH_DISTRIBUTED_GUESSING_SUSPECTED".equals(e.getAction())
+                && "partner.admin".equals(e.getActorUsername()))
+            .toList();
+        assertThat(distributedAlerts).hasSize(1);
+
+        List<NotificationOutbox> securityAlerts = outboxRepository.findAll().stream()
+            .filter(o -> "SECURITY_ALERT".equals(o.getReferenceType()))
+            .toList();
+        assertThat(securityAlerts).hasSize(1);
+        assertThat(securityAlerts.get(0).getSubject()).isEqualTo("Repeated failed sign-ins for partner.admin");
+        assertThat(securityAlerts.get(0).getPayload())
+            .doesNotContain("DistributedWrong")
+            .doesNotContain("AdminPass#2026")
+            .doesNotContain("198.51.101.");
+
+        // Legitimate admin sign-in with correct password + TOTP MFA from a new IP STILL succeeds
+        MvcResult adminLogin = mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.101.99"); return req; })
+                .param("username", "partner.admin")
+                .param("password", "AdminPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+        MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
+
+        String code = totpMfaService.generateCurrentCode(adminTotpSecret, Instant.now().getEpochSecond());
+        mockMvc.perform(post("/portal/mfa").session(adminSession).with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.101.99"); return req; })
+                .param("code", code))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal"));
+
+        mockMvc.perform(get("/api/portal/tasks").session(adminSession)).andExpect(status().isOk());
     }
 
     private List<String> enrollStaffViaApiAndReturnCodes(User user, String password, String ip) throws Exception {

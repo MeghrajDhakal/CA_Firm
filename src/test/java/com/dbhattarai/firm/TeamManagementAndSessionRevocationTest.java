@@ -313,4 +313,179 @@ class TeamManagementAndSessionRevocationTest extends AbstractIntegrationTest {
         assertThat(events).extracting(AuditEvent::getAction)
             .contains("OWN_PASSWORD_CHANGED", "USER_PASSWORD_RESET");
     }
+
+    @Test
+    void enrolledUserWithAdminResetTempPasswordMustVerifyMfaOrRecoveryBeforeChangingPassword() throws Exception {
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "AdminPass#2026", "198.51.100.47");
+
+        // Enroll employeeA via portal API and capture single-use recovery codes
+        MvcResult firstLogin = mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.48"); return req; })
+                .param("username", "associate.one")
+                .param("password", "StaffPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+        MockHttpSession enrollSession = (MockHttpSession) firstLogin.getRequest().getSession(false);
+
+        MvcResult enrollRes = mockMvc.perform(post("/api/portal/mfa/enroll")
+                .session(enrollSession).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isOk()).andReturn();
+        String secret = objectMapper.readTree(enrollRes.getResponse().getContentAsString()).path("secret").asString();
+        String confirmCode = totpMfaService.generateCurrentCode(secret, Instant.now().getEpochSecond());
+
+        MvcResult confirmRes = mockMvc.perform(post("/api/portal/mfa/confirm")
+                .session(enrollSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + confirmCode + "\"}"))
+            .andExpect(status().isOk()).andReturn();
+        String recoveryCode = objectMapper.readTree(confirmRes.getResponse().getContentAsString())
+            .path("recoveryCodes").get(0).asString();
+
+        // Admin issues temporary password for this already-enrolled user
+        mockMvc.perform(post("/api/portal/users/{id}/password", employeeA.getId())
+                .session(adminSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"ResetTempOne#2026\"}"))
+            .andExpect(status().isOk());
+
+        // Step A: Login with temp password MUST redirect to /portal/mfa FIRST, blocking password change until verified
+        MvcResult loginWithTemp = mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.49"); return req; })
+                .param("username", "associate.one")
+                .param("password", "ResetTempOne#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+        MockHttpSession resetSession = (MockHttpSession) loginWithTemp.getRequest().getSession(false);
+
+        mockMvc.perform(get("/portal/change-password").session(resetSession))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"));
+        mockMvc.perform(post("/api/portal/me/password")
+                .session(resetSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"ResetTempOne#2026\",\"newPassword\":\"PersonalAfterMfa#1\"}"))
+            .andExpect(status().isForbidden());
+
+        // Verify TOTP -> redirected to /portal/change-password; portal tasks remain blocked until rotated
+        String challengeCode = totpMfaService.generateCurrentCode(secret, Instant.now().getEpochSecond());
+        mockMvc.perform(post("/portal/mfa").session(resetSession).with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.49"); return req; })
+                .param("code", challengeCode))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/change-password"));
+
+        mockMvc.perform(get("/portal").session(resetSession))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/change-password"));
+        mockMvc.perform(get("/api/portal/tasks").session(resetSession)).andExpect(status().isForbidden());
+
+        // Change password -> released directly to /portal
+        mockMvc.perform(post("/portal/change-password").session(resetSession).with(csrf())
+                .param("currentPassword", "ResetTempOne#2026")
+                .param("newPassword", "PersonalAfterMfa#1")
+                .param("confirmPassword", "PersonalAfterMfa#1"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal"));
+        mockMvc.perform(get("/api/portal/tasks").session(resetSession)).andExpect(status().isOk());
+
+        // Step B: Single-use recovery code also satisfies the MFA-first gate before password change
+        mockMvc.perform(post("/api/portal/users/{id}/password", employeeA.getId())
+                .session(adminSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"ResetTempTwo#2026\"}"))
+            .andExpect(status().isOk());
+
+        MvcResult login2 = mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.50"); return req; })
+                .param("username", "associate.one")
+                .param("password", "ResetTempTwo#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+        MockHttpSession session2 = (MockHttpSession) login2.getRequest().getSession(false);
+
+        mockMvc.perform(post("/portal/mfa").session(session2).with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.50"); return req; })
+                .param("code", recoveryCode))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/change-password"));
+
+        mockMvc.perform(post("/portal/change-password").session(session2).with(csrf())
+                .param("currentPassword", "ResetTempTwo#2026")
+                .param("newPassword", "PersonalAfterRec#2")
+                .param("confirmPassword", "PersonalAfterRec#2"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal"));
+        mockMvc.perform(get("/api/portal/tasks").session(session2)).andExpect(status().isOk());
+    }
+
+    @Test
+    void neverSignedInAndMfaEnrollmentDeadlineFlaggedWithoutAutoDisabling() throws Exception {
+        MockHttpSession adminSession = authenticateWithMfa(adminUser, "AdminPass#2026", "198.51.100.51");
+
+        MvcResult createdRes = mockMvc.perform(post("/api/portal/users")
+                .session(adminSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "username", "associate.unclaimed", "fullName", "Unclaimed Staff",
+                    "role", "EMPLOYEE", "password", "UnclaimedTemp#2026"))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.neverSignedIn").value(true))
+            .andExpect(jsonPath("$.enabled").value(true))
+            .andReturn();
+
+        JsonNode createdDto = objectMapper.readTree(createdRes.getResponse().getContentAsString());
+        assertThat(createdDto.path("mfaEnrollmentExpiresAt").asString())
+            .isEqualTo(createdDto.path("tempPasswordExpiresAt").asString());
+
+        // Expire temporary password & enrollment deadline; account MUST remain enabled (flagged only)
+        User unclaimed = userRepository.findByUsernameIgnoreCase("associate.unclaimed").orElseThrow();
+        Instant past = Instant.now().minusSeconds(120);
+        unclaimed.setTempPasswordExpiresAt(past);
+        unclaimed.setMfaEnrollmentExpiresAt(past);
+        userRepository.save(unclaimed);
+
+        mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.52"); return req; })
+                .param("username", "associate.unclaimed")
+                .param("password", "UnclaimedTemp#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/login?expired"));
+
+        User afterExpiry = userRepository.findById(unclaimed.getId()).orElseThrow();
+        assertThat(afterExpiry.isEnabled()).isTrue();
+
+        // Admin resets temporary password -> signs in -> changes password -> neverSignedIn becomes false
+        mockMvc.perform(post("/api/portal/users/{id}/password", unclaimed.getId())
+                .session(adminSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newPassword\":\"RenewedTemp#2026\"}"))
+            .andExpect(status().isOk());
+
+        MvcResult loginOk = mockMvc.perform(post("/portal/login").with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.53"); return req; })
+                .param("username", "associate.unclaimed")
+                .param("password", "RenewedTemp#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/change-password"))
+            .andReturn();
+        MockHttpSession sessionOk = (MockHttpSession) loginOk.getRequest().getSession(false);
+
+        mockMvc.perform(post("/portal/change-password").session(sessionOk).with(csrf())
+                .param("currentPassword", "RenewedTemp#2026")
+                .param("newPassword", "ClaimedPersonal#2026")
+                .param("confirmPassword", "ClaimedPersonal#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"));
+
+        MvcResult usersRes = mockMvc.perform(get("/api/portal/users").session(adminSession))
+            .andExpect(status().isOk()).andReturn();
+        JsonNode usersArr = objectMapper.readTree(usersRes.getResponse().getContentAsString());
+        JsonNode claimedRow = null;
+        for (JsonNode row : usersArr) {
+            if ("associate.unclaimed".equals(row.path("username").asString())) {
+                claimedRow = row;
+            }
+        }
+        assertThat(claimedRow).isNotNull();
+        assertThat(claimedRow.path("neverSignedIn").asBoolean()).isFalse();
+        assertThat(claimedRow.path("lastLoginAt").isNull()).isFalse();
+        assertThat(claimedRow.path("enabled").asBoolean()).isTrue();
+    }
 }

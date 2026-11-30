@@ -198,11 +198,15 @@ class SecurityHardeningAndPortalUiAssetsTest extends AbstractIntegrationTest {
             .andExpect(content().bytes(expectedCss));
 
         String portalJs = Files.readString(Path.of("src/main/resources/static/js/portal.js"), StandardCharsets.UTF_8);
-        assertThat(portalJs).doesNotContain("innerHTML");
+        assertThat(portalJs).doesNotContain("innerHTML").contains("Never signed in");
 
         mockMvc.perform(get("/portal/login?expired"))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("temporary password has expired")));
+
+        mockMvc.perform(get("/portal/login?mfaExpired"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("enrollment window has expired")));
 
         mockMvc.perform(get("/portal/login?revoked"))
             .andExpect(status().isOk())
@@ -226,6 +230,7 @@ class SecurityHardeningAndPortalUiAssetsTest extends AbstractIntegrationTest {
 
         String nginxConf = Files.readString(Path.of("deploy/nginx.conf"), StandardCharsets.UTF_8);
         assertThat(nginxConf)
+            .contains("map $request_method $portal_auth_limit_key")
             .contains("limit_req_zone")
             .contains("location = /portal/login")
             .contains("location = /portal/mfa")
