@@ -14,6 +14,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findAllByOrderByCreatedAtDescIdDesc();
 
     @EntityGraph(attributePaths = {"client", "task", "createdBy"})
+    List<Invoice> findByClientIdOrderByCreatedAtDescIdDesc(Long clientId);
+
+    @EntityGraph(attributePaths = {"client", "task", "createdBy"})
     Optional<Invoice> findWithDetailsById(Long id);
 
     @EntityGraph(attributePaths = {"client", "task", "createdBy"})
