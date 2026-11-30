@@ -88,6 +88,25 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         assertThat(saved.getFirst().getBookingId()).isEqualTo(bookingId);
         assertThat(saved.getFirst().getClientName()).isEqualTo("Assam Infra Pvt Ltd");
         assertThat(saved.getFirst().getWhatsappUrl()).isEqualTo(whatsappUrl);
+
+        // Verify AES-256-GCM PII encryption at rest in PostgreSQL
+        Map<String, Object> rawRow = jdbcTemplate.queryForMap(
+            "SELECT client_name, client_phone, notes, whatsapp_url, phone_hmac FROM consultations WHERE booking_id = ?",
+            bookingId);
+        assertThat((String) rawRow.get("client_name")).startsWith("v1:").doesNotContain("Assam Infra");
+        assertThat((String) rawRow.get("client_phone")).startsWith("v1:").doesNotContain("98765");
+        assertThat((String) rawRow.get("notes")).startsWith("v1:").doesNotContain("Sec 73");
+        assertThat((String) rawRow.get("whatsapp_url")).startsWith("v1:").doesNotContain("Assam Infra");
+        assertThat((String) rawRow.get("phone_hmac")).hasSize(64);
+
+        // Verify transactional notification outbox entry was queued in encrypted form
+        Map<String, Object> outboxRow = jdbcTemplate.queryForMap(
+            "SELECT channel, status, recipient, payload FROM notification_outbox WHERE reference_id = ?",
+            bookingId);
+        assertThat(outboxRow.get("channel")).isEqualTo("WHATSAPP");
+        assertThat(outboxRow.get("status")).isEqualTo("PENDING");
+        assertThat((String) outboxRow.get("recipient")).startsWith("v1:");
+        assertThat((String) outboxRow.get("payload")).startsWith("v1:");
     }
 
     @Test
@@ -102,6 +121,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         ));
 
         MvcResult xssResult = mockMvc.perform(post("/api/consultations/book")
+                .with(req -> { req.setRemoteAddr("198.51.100.10"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(xssPayload))
             .andExpect(status().isCreated())
@@ -112,12 +132,15 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         assertThat(xssBooking.path("notes").asString()).doesNotContain("<", ">");
         assertThat(consultationRepository.findAll().getFirst().getClientName()).doesNotContain("<", ">", "\u0000");
 
+        int ipOffset = 20;
         for (String badPhone : List.of("--------", "aaaaaaaa", "+()- ()-", "        ", "12345")) {
+            final int ipOctet = ipOffset++;
             String invalidPhonePayload = objectMapper.writeValueAsString(Map.of(
                 "clientName", "Valid Client",
                 "clientPhone", badPhone
             ));
             mockMvc.perform(post("/api/consultations/book")
+                    .with(req -> { req.setRemoteAddr("198.51.100." + ipOctet); return req; })
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(invalidPhonePayload))
                 .andExpect(status().isBadRequest())
@@ -132,6 +155,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
             "mode", "TELEPATHY"
         ));
         mockMvc.perform(post("/api/consultations/book")
+                .with(req -> { req.setRemoteAddr("198.51.100.30"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(unlistedPayload))
             .andExpect(status().isBadRequest())
@@ -139,6 +163,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
 
         // Malformed JSON and oversized (>64KB) payload checks
         mockMvc.perform(post("/api/consultations/book")
+                .with(req -> { req.setRemoteAddr("198.51.100.31"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"clientName\": \"Broken"))
             .andExpect(status().isBadRequest())
@@ -152,6 +177,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
             "notes", bigNotes
         ));
         mockMvc.perform(post("/api/consultations/book")
+                .with(req -> { req.setRemoteAddr("198.51.100.32"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(oversizedPayload))
             .andExpect(status().isContentTooLarge())
@@ -169,6 +195,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         ));
 
         MvcResult falseResult = mockMvc.perform(post("/api/consultations/quick-callback")
+                .with(req -> { req.setRemoteAddr("198.51.100.40"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(stringFalsePayload))
             .andExpect(status().isCreated())
@@ -182,7 +209,13 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         QuickCallback persisted = quickCallbackRepository.findById(savedId).orElseThrow();
         assertThat(persisted.isPriority()).isFalse();
 
-        // Concurrent burst of 15 quick callbacks must generate 15 distinct IDs
+        Map<String, Object> rawCb = jdbcTemplate.queryForMap(
+            "SELECT name, phone, phone_hmac FROM quick_callbacks WHERE id = ?", savedId);
+        assertThat((String) rawCb.get("name")).startsWith("v1:").doesNotContain("Priority Bug");
+        assertThat((String) rawCb.get("phone")).startsWith("v1:").doesNotContain("98765");
+        assertThat((String) rawCb.get("phone_hmac")).hasSize(64);
+
+        // Concurrent burst of 15 quick callbacks from distinct IPs must generate 15 distinct IDs
         int burstSize = 15;
         ExecutorService pool = Executors.newFixedThreadPool(5);
         try {
@@ -196,6 +229,7 @@ class ConsultationApiTest extends AbstractIntegrationTest {
                         "topic", "GST"
                     ));
                     MvcResult res = mockMvc.perform(post("/api/consultations/quick-callback")
+                            .with(req -> { req.setRemoteAddr("203.0.113." + (idx + 1)); return req; })
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(burstPayload))
                         .andExpect(status().isCreated())
@@ -215,5 +249,30 @@ class ConsultationApiTest extends AbstractIntegrationTest {
         } finally {
             pool.shutdown();
         }
+    }
+
+    @Test
+    void rateLimitingBlocksSixthPublicPostFromSameIpWith429() throws Exception {
+        String payload = objectMapper.writeValueAsString(Map.of(
+            "name", "Rate Limit Tester",
+            "phone", "9876543210",
+            "topic", "GST"
+        ));
+
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            mockMvc.perform(post("/api/consultations/quick-callback")
+                    .with(req -> { req.setRemoteAddr("203.0.113.200"); return req; })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(payload))
+                .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(post("/api/consultations/quick-callback")
+                .with(req -> { req.setRemoteAddr("203.0.113.200"); return req; })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isTooManyRequests())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.success").value(false));
     }
 }

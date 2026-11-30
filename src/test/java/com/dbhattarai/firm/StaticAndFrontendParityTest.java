@@ -30,10 +30,16 @@ class StaticAndFrontendParityTest extends AbstractIntegrationTest {
         Path staticRoot = Path.of("src/main/resources/static");
         List<String> expectedFiles = List.of(
             "css/styles.css",
+            "css/fonts.css",
+            "fonts/inter-latin.woff2",
+            "fonts/playfair-display-latin.woff2",
+            "fonts/playfair-display-italic-latin.woff2",
+            "fonts/material-symbols-outlined.woff2",
             "js/app.js",
             "js/drawer.js",
             "js/compliance.js",
-            "js/consultation.js"
+            "js/consultation.js",
+            "js/portal.js"
         );
 
         for (String relative : expectedFiles) {
@@ -80,6 +86,7 @@ class StaticAndFrontendParityTest extends AbstractIntegrationTest {
             new String[]{"/js/drawer.js", "src/main/resources/static/js/drawer.js"},
             new String[]{"/js/compliance.js", "src/main/resources/static/js/compliance.js"},
             new String[]{"/js/consultation.js", "src/main/resources/static/js/consultation.js"},
+            new String[]{"/js/portal.js", "src/main/resources/static/js/portal.js"},
             new String[]{"/assets/ca-logo.png", "src/main/resources/static/assets/ca-logo.png"},
             new String[]{"/assets/ca-partner.webp", "src/main/resources/static/assets/ca-partner.webp"}
         );
@@ -100,9 +107,25 @@ class StaticAndFrontendParityTest extends AbstractIntegrationTest {
             .andReturn();
 
         String html = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String cspHeader = result.getResponse().getHeader("Content-Security-Policy");
+        assertThat(cspHeader)
+            .isNotNull()
+            .contains("script-src 'self' 'nonce-")
+            .contains("font-src 'self'")
+            .doesNotContain("fonts.googleapis.com")
+            .doesNotContain("fonts.gstatic.com");
+        assertThat(cspHeader.split("script-src")[1].split(";")[0]).doesNotContain("'unsafe-inline'");
+
+        Matcher nonceHeaderMatcher = Pattern.compile("'nonce-([A-Za-z0-9+/=]+)'").matcher(cspHeader);
+        assertThat(nonceHeaderMatcher.find()).isTrue();
+        String expectedNonce = nonceHeaderMatcher.group(1);
 
         assertThat(html)
             .contains("<title>D Bhattarai &amp; Co | Chartered Accountants (Guwahati &amp; Naharlagun)</title>")
+            .contains("<script nonce=\"" + expectedNonce + "\">")
+            .contains("css/fonts.css")
+            .doesNotContain("fonts.googleapis.com")
+            .doesNotContain("fonts.gstatic.com")
             .contains("id=\"main-content\"")
             .contains("id=\"consultationForm\"")
             .contains("id=\"executiveSlideDrawer\"")

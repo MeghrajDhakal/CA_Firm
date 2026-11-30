@@ -25,16 +25,31 @@ import com.dbhattarai.firm.portal.TaskRepository;
 import com.dbhattarai.firm.portal.TaskStatus;
 import com.dbhattarai.firm.portal.User;
 import com.dbhattarai.firm.portal.UserRepository;
+import com.dbhattarai.firm.practice.EngagementRepository;
+import com.dbhattarai.firm.practice.NotificationOutboxRepository;
+import com.dbhattarai.firm.practice.UdinRepository;
+import com.dbhattarai.firm.practice.VaultDocumentRepository;
 import com.dbhattarai.firm.publicsite.entity.Consultation;
 import com.dbhattarai.firm.publicsite.repository.ConsultationRepository;
 import com.dbhattarai.firm.publicsite.repository.QuickCallbackRepository;
+import com.dbhattarai.firm.security.AdminBootstrapRunner;
+import com.dbhattarai.firm.security.AuditEventRepository;
+import com.dbhattarai.firm.security.AuditService;
 import com.dbhattarai.firm.security.FirmUserDetails;
+import com.dbhattarai.firm.security.PiiCryptoService;
+import com.dbhattarai.firm.security.PublicPostRateLimitFilter;
+import com.dbhattarai.firm.security.RateLimitService;
+import com.dbhattarai.firm.security.TotpMfaService;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -45,10 +60,11 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
@@ -78,7 +94,28 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
     private QuickCallbackRepository quickCallbackRepository;
 
     @Autowired
-    private BCryptPasswordEncoder passwordEncoder;
+    private VaultDocumentRepository vaultDocumentRepository;
+
+    @Autowired
+    private UdinRepository udinRepository;
+
+    @Autowired
+    private EngagementRepository engagementRepository;
+
+    @Autowired
+    private AuditEventRepository auditEventRepository;
+
+    @Autowired
+    private NotificationOutboxRepository outboxRepository;
+
+    @Autowired
+    private AuditService auditService;
+
+    @Autowired
+    private TotpMfaService totpMfaService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private User adminUser;
     private User employeeA;
@@ -89,12 +126,17 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void seedPortalData() {
+        outboxRepository.deleteAll();
+        vaultDocumentRepository.deleteAll();
+        udinRepository.deleteAll();
+        engagementRepository.deleteAll();
         invoiceRepository.deleteAll();
         taskRepository.deleteAll();
-        clientRepository.deleteAll();
         userRepository.deleteAll();
+        clientRepository.deleteAll();
         consultationRepository.deleteAll();
         quickCallbackRepository.deleteAll();
+        auditEventRepository.deleteAll();
 
         adminUser = userRepository.save(new User(
             "partner.admin",
@@ -252,6 +294,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         mockMvc.perform(post("/api/billing/invoices")
                 .with(user(empDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"clientId\":" + primaryClient.getId() + ",\"subtotal\":1000.00}"))
             .andExpect(status().isForbidden());
@@ -265,8 +308,12 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/portal/clients").with(user(empDetails)))
             .andExpect(status().isForbidden());
 
+        mockMvc.perform(get("/api/portal/audit-events").with(user(empDetails)))
+            .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/api/portal/tasks")
                 .with(user(empDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "title", "Unauthorized Task",
@@ -283,6 +330,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
 
         mockMvc.perform(patch("/api/portal/tasks/{id}/status", employeeBTask.getId())
                 .with(user(empDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"COMPLETED\"}"))
             .andExpect(status().isForbidden());
@@ -305,9 +353,17 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         assertThat(taskNode.has("clientId")).isFalse();
         assertThat(taskNode.has("assignedToId")).isFalse();
 
-        // Own task PATCH status succeeds and continues to omit financial fields
+        // Missing CSRF token on session API mutation must be rejected with 403
+        mockMvc.perform(patch("/api/portal/tasks/{id}/status", employeeATask.getId())
+                .with(user(empDetails))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"UNDER_REVIEW\"}"))
+            .andExpect(status().isForbidden());
+
+        // Own task PATCH status with CSRF succeeds and continues to omit financial fields
         MvcResult patchResult = mockMvc.perform(patch("/api/portal/tasks/{id}/status", employeeATask.getId())
                 .with(user(empDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"UNDER_REVIEW\"}"))
             .andExpect(status().isOk())
@@ -363,6 +419,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         // Negative amount is rejected with 400
         mockMvc.perform(post("/api/portal/tasks")
                 .with(user(adminDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "title", "Invalid Fee Task",
@@ -375,6 +432,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         // Valid admin task creation persists exact BigDecimal amount
         MvcResult createdTaskRes = mockMvc.perform(post("/api/portal/tasks")
                 .with(user(adminDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "title", "ROC Annual MGT-7 Filing",
@@ -410,9 +468,17 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
             "notes", "Statutory GST reconciliation & advisory fee"
         ));
 
+        // CSRF required for session-based billing mutations
+        mockMvc.perform(post("/api/billing/invoices")
+                .with(user(adminDetails))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createInvoiceJson))
+            .andExpect(status().isForbidden());
+
         // 12345.67 * 18.00 / 100 = 2222.2206 -> 2222.22; total = 14567.89
         MvcResult createResult = mockMvc.perform(post("/api/billing/invoices")
                 .with(user(adminDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createInvoiceJson))
             .andExpect(status().isCreated())
@@ -445,6 +511,7 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
         ));
         MvcResult roundingResult = mockMvc.perform(post("/api/billing/invoices")
                 .with(user(adminDetails))
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(roundingJson))
             .andExpect(status().isCreated())
@@ -538,5 +605,155 @@ class PortalRbacAndBillingTest extends AbstractIntegrationTest {
             List<CSVRecord> records = parser.getRecords();
             assertThat(records).hasSize(2);
         }
+
+        // Verify audit trail recorded billing & export events
+        mockMvc.perform(get("/api/portal/audit-events").with(user(adminDetails)))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("INVOICE_CREATED")))
+            .andExpect(content().string(containsString("INVOICE_EXPORTED_XLSX")))
+            .andExpect(content().string(containsString("INVOICE_EXPORTED_CSV")));
+    }
+
+    @Test
+    void argon2idPiiEncryptionTotpMfaAndAdminBootstrapWorkEndToEnd() throws Exception {
+        // Verify Argon2id password encoding
+        assertThat(adminUser.getPasswordHash()).startsWith("{argon2}$argon2id$");
+
+        // Verify Client PII at rest is encrypted with AES-256-GCM and blind-indexed
+        Map<String, Object> rawClient = jdbcTemplate.queryForMap(
+            "SELECT name, pan, gstin, phone, email, pan_hmac, phone_hmac FROM clients WHERE id = ?",
+            primaryClient.getId());
+        assertThat((String) rawClient.get("name")).startsWith("v1:").doesNotContain("Brahmaputra");
+        assertThat((String) rawClient.get("pan")).startsWith("v1:").doesNotContain("AABCB1234F");
+        assertThat((String) rawClient.get("gstin")).startsWith("v1:").doesNotContain("18AABCB");
+        assertThat((String) rawClient.get("phone")).startsWith("v1:").doesNotContain("98640");
+        assertThat((String) rawClient.get("email")).startsWith("v1:").doesNotContain("brahmaputratea");
+        assertThat((String) rawClient.get("pan_hmac")).hasSize(64);
+        assertThat((String) rawClient.get("phone_hmac")).hasSize(64);
+
+        // Enroll TOTP MFA on employeeA
+        String totpSecret = totpMfaService.generateSecret();
+        employeeA.setTotpSecret(totpSecret);
+        employeeA.setMfaEnabled(true);
+        userRepository.save(employeeA);
+
+        // Verify MFA cannot be bypassed via HTTP Basic Auth or pre-verified principal session
+        String basicHeader = "Basic " + Base64.getEncoder().encodeToString(
+                "associate.one:StaffPass#2026".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(get("/api/portal/tasks").header(HttpHeaders.AUTHORIZATION, basicHeader))
+            .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/portal/tasks").with(user(new FirmUserDetails(employeeA))))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value("TOTP MFA verification required."));
+
+        MvcResult mfaLoginResult = mockMvc.perform(post("/portal/login")
+                .with(csrf())
+                .param("username", "associate.one")
+                .param("password", "StaffPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+
+        MockHttpSession mfaSession = (MockHttpSession) mfaLoginResult.getRequest().getSession(false);
+        assertThat(mfaSession).isNotNull();
+
+        // Blocked while MFA pending
+        mockMvc.perform(get("/api/portal/tasks").session(mfaSession))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value("TOTP MFA verification required."));
+        mockMvc.perform(get("/portal").session(mfaSession))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"));
+
+        // Wrong TOTP rejected
+        mockMvc.perform(post("/portal/mfa")
+                .session(mfaSession)
+                .with(csrf())
+                .param("code", "000000"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa?error"));
+
+        // Valid RFC 6238 TOTP unlocks portal
+        String validCode = totpMfaService.generateCurrentCode(totpSecret, Instant.now().getEpochSecond());
+        mockMvc.perform(post("/portal/mfa")
+                .session(mfaSession)
+                .with(csrf())
+                .param("code", validCode))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal"));
+
+        mockMvc.perform(get("/api/portal/tasks").session(mfaSession))
+            .andExpect(status().isOk());
+
+        // Verify encryption key ring rotation (v1 -> v2), legacy plaintext compatibility, and prod fail-fast
+        byte[] key1Bytes = new byte[32];
+        byte[] key2Bytes = new byte[32];
+        new SecureRandom().nextBytes(key1Bytes);
+        new SecureRandom().nextBytes(key2Bytes);
+        String k1 = Base64.getEncoder().encodeToString(key1Bytes);
+        String k2 = Base64.getEncoder().encodeToString(key2Bytes);
+
+        assertThatThrownBy(() -> new PiiCryptoService("", "", "v1", "", false))
+            .isInstanceOf(IllegalStateException.class);
+
+        PiiCryptoService v1Crypto = new PiiCryptoService(k1, "", "v1", "prod-pepper-1", false);
+        String v1Cipher = v1Crypto.encrypt("AABCB1234F");
+        assertThat(v1Cipher).startsWith("v1:");
+        String v1Hmac = v1Crypto.hmacSha256("AABCB1234F");
+
+        PiiCryptoService v2Crypto = new PiiCryptoService(k2, "v1:" + k1 + ",v2:" + k2, "v2", "prod-pepper-1", false);
+        assertThat(v2Crypto.decrypt(v1Cipher)).isEqualTo("AABCB1234F");
+        assertThat(v2Crypto.hmacSha256("AABCB1234F")).isEqualTo(v1Hmac);
+        String rotated = v2Crypto.rotateCiphertext(v1Cipher);
+        assertThat(rotated).startsWith("v2:");
+        assertThat(v2Crypto.decrypt(rotated)).isEqualTo("AABCB1234F");
+
+        // Pre-V2 plaintext SQL row reads cleanly through JPA without crashing
+        jdbcTemplate.update(
+            "INSERT INTO clients (name, pan, phone, office_hub) VALUES (?, ?, ?, ?)",
+            "Legacy Plaintext Client", "LEGACY123A", "+91 90000 11111", "guwahati");
+        Client legacyLoaded = clientRepository.findAllByOrderByNameAsc().stream()
+            .filter(c -> "Legacy Plaintext Client".equals(c.getName()))
+            .findFirst().orElseThrow();
+        assertThat(legacyLoaded.getPan()).isEqualTo("LEGACY123A");
+
+        // Verify proxy-aware rate limiting honors CF-Connecting-IP ONLY from trusted proxy CIDR
+        RateLimitService isolatedLimiter = new RateLimitService(2, 60);
+        PublicPostRateLimitFilter proxyFilter = new PublicPostRateLimitFilter(isolatedLimiter, true);
+        assertThat(proxyFilter).isNotNull();
+        org.springframework.mock.web.MockHttpServletRequest cfReq1 = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/consultations/book");
+        cfReq1.setRemoteAddr("127.0.0.1");
+        cfReq1.addHeader("CF-Connecting-IP", "198.51.100.99");
+        org.springframework.mock.web.MockHttpServletRequest cfReq2 = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/consultations/book");
+        cfReq2.setRemoteAddr("127.0.0.1");
+        cfReq2.addHeader("CF-Connecting-IP", "198.51.100.100");
+        org.springframework.mock.web.MockFilterChain chain = new org.springframework.mock.web.MockFilterChain();
+        proxyFilter.doFilter(cfReq1, new org.springframework.mock.web.MockHttpServletResponse(), (req, res) -> {});
+        proxyFilter.doFilter(cfReq1, new org.springframework.mock.web.MockHttpServletResponse(), (req, res) -> {});
+        org.springframework.mock.web.MockHttpServletResponse blockedCfRes = new org.springframework.mock.web.MockHttpServletResponse();
+        proxyFilter.doFilter(cfReq1, blockedCfRes, chain);
+        assertThat(blockedCfRes.getStatus()).isEqualTo(429);
+        org.springframework.mock.web.MockHttpServletResponse otherCfRes = new org.springframework.mock.web.MockHttpServletResponse();
+        proxyFilter.doFilter(cfReq2, otherCfRes, (req, res) -> {});
+        assertThat(otherCfRes.getStatus()).isEqualTo(200);
+
+        // Verify AdminBootstrapRunner provisions initial ROLE_ADMIN on empty database
+        vaultDocumentRepository.deleteAll();
+        udinRepository.deleteAll();
+        engagementRepository.deleteAll();
+        invoiceRepository.deleteAll();
+        taskRepository.deleteAll();
+        userRepository.deleteAll();
+        clientRepository.deleteAll();
+        AdminBootstrapRunner runner = new AdminBootstrapRunner(
+            userRepository, passwordEncoder, auditService,
+            "bootstrap.partner", "StrongPartnerPass#2026", "Partner Bootstrap", false);
+        runner.run(new DefaultApplicationArguments());
+
+        User bootstrapped = userRepository.findByUsername("bootstrap.partner").orElseThrow();
+        assertThat(bootstrapped.getRole()).isEqualTo("ROLE_ADMIN");
+        assertThat(bootstrapped.getPasswordHash()).startsWith("{argon2}$argon2id$");
+        assertThat(passwordEncoder.matches("StrongPartnerPass#2026", bootstrapped.getPasswordHash())).isTrue();
     }
 }
