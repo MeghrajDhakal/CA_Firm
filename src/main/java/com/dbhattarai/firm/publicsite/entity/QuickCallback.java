@@ -1,14 +1,19 @@
 package com.dbhattarai.firm.publicsite.entity;
 
+import com.dbhattarai.firm.security.EncryptedStringConverter;
+import com.dbhattarai.firm.security.PiiCryptoService;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Persistent quick callback request submitted from the hero lead card.
+ * Persistent quick callback request submitted from the hero lead card
+ * with AES-256-GCM encryption at rest on client PII columns.
  */
 @Entity
 @Table(name = "quick_callbacks")
@@ -18,11 +23,16 @@ public class QuickCallback {
     @Column(name = "id", length = 64, nullable = false)
     private String id;
 
-    @Column(name = "name", length = 80, nullable = false)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "name", columnDefinition = "TEXT", nullable = false)
     private String name;
 
-    @Column(name = "phone", length = 25, nullable = false)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "phone", columnDefinition = "TEXT", nullable = false)
     private String phone;
+
+    @Column(name = "phone_hmac", length = 64)
+    private String phoneHmac;
 
     @Column(name = "topic", length = 80, nullable = false)
     private String topic;
@@ -43,6 +53,19 @@ public class QuickCallback {
         }
         if (this.status == null || this.status.isBlank()) {
             this.status = "queued";
+        }
+        refreshBlindIndex();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        refreshBlindIndex();
+    }
+
+    private void refreshBlindIndex() {
+        PiiCryptoService crypto = PiiCryptoService.getActiveInstance();
+        if (crypto != null) {
+            this.phoneHmac = crypto.hmacSha256(this.phone);
         }
     }
 

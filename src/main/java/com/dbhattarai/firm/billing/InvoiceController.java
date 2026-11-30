@@ -1,5 +1,6 @@
 package com.dbhattarai.firm.billing;
 
+import com.dbhattarai.firm.security.AuditService;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -32,10 +33,16 @@ public class InvoiceController {
 
     private final InvoiceService invoiceService;
     private final InvoiceExportService invoiceExportService;
+    private final AuditService auditService;
 
-    public InvoiceController(InvoiceService invoiceService, InvoiceExportService invoiceExportService) {
+    public InvoiceController(
+        InvoiceService invoiceService,
+        InvoiceExportService invoiceExportService,
+        AuditService auditService
+    ) {
         this.invoiceService = invoiceService;
         this.invoiceExportService = invoiceExportService;
+        this.auditService = auditService;
     }
 
     @GetMapping("/invoices")
@@ -65,6 +72,7 @@ public class InvoiceController {
     public ResponseEntity<byte[]> exportInvoiceXlsx(@PathVariable Long id) {
         InvoiceDto invoice = invoiceService.getInvoiceById(id);
         byte[] payload = invoiceExportService.exportInvoiceXlsx(id);
+        auditService.record("INVOICE_EXPORTED_XLSX", "INVOICE", invoice.invoiceNumber(), "SUCCESS", "Exported XLSX");
         String filename = "invoice-" + sanitizeFilenamePart(invoice.invoiceNumber()) + ".xlsx";
 
         HttpHeaders headers = new HttpHeaders();
@@ -79,6 +87,7 @@ public class InvoiceController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<byte[]> exportAllInvoicesCsv() {
         byte[] payload = invoiceExportService.exportInvoicesCsv(null);
+        auditService.record("INVOICE_EXPORTED_CSV", "INVOICE", "all", "SUCCESS", "Exported all invoices CSV");
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(CSV_MEDIA_TYPE);
@@ -93,6 +102,7 @@ public class InvoiceController {
     public ResponseEntity<byte[]> exportSingleInvoiceCsv(@PathVariable Long id) {
         InvoiceDto invoice = invoiceService.getInvoiceById(id);
         byte[] payload = invoiceExportService.exportInvoicesCsv(id);
+        auditService.record("INVOICE_EXPORTED_CSV", "INVOICE", invoice.invoiceNumber(), "SUCCESS", "Exported CSV");
         String filename = "invoice-" + sanitizeFilenamePart(invoice.invoiceNumber()) + ".csv";
 
         HttpHeaders headers = new HttpHeaders();

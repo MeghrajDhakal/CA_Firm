@@ -1,5 +1,6 @@
 package com.dbhattarai.firm.publicsite.service;
 
+import com.dbhattarai.firm.practice.NotificationOutboxService;
 import com.dbhattarai.firm.publicsite.dto.BookConsultationRequest;
 import com.dbhattarai.firm.publicsite.dto.BookConsultationResponse;
 import com.dbhattarai.firm.publicsite.dto.BookingDto;
@@ -14,6 +15,7 @@ import com.dbhattarai.firm.publicsite.entity.Consultation;
 import com.dbhattarai.firm.publicsite.entity.QuickCallback;
 import com.dbhattarai.firm.publicsite.repository.ConsultationRepository;
 import com.dbhattarai.firm.publicsite.repository.QuickCallbackRepository;
+import com.dbhattarai.firm.security.AuditService;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -95,6 +97,8 @@ public class ConsultationService {
 
     private final ConsultationRepository consultationRepository;
     private final QuickCallbackRepository quickCallbackRepository;
+    private final AuditService auditService;
+    private final NotificationOutboxService notificationOutboxService;
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
     private final AtomicLong callbackCounter = new AtomicLong(0);
@@ -102,16 +106,27 @@ public class ConsultationService {
     @Autowired
     public ConsultationService(
             ConsultationRepository consultationRepository,
-            QuickCallbackRepository quickCallbackRepository) {
-        this(consultationRepository, quickCallbackRepository, Clock.system(IST_ZONE));
+            QuickCallbackRepository quickCallbackRepository,
+            AuditService auditService,
+            NotificationOutboxService notificationOutboxService) {
+        this(
+                consultationRepository,
+                quickCallbackRepository,
+                auditService,
+                notificationOutboxService,
+                Clock.system(IST_ZONE));
     }
 
     public ConsultationService(
             ConsultationRepository consultationRepository,
             QuickCallbackRepository quickCallbackRepository,
+            AuditService auditService,
+            NotificationOutboxService notificationOutboxService,
             Clock clock) {
         this.consultationRepository = consultationRepository;
         this.quickCallbackRepository = quickCallbackRepository;
+        this.auditService = auditService;
+        this.notificationOutboxService = notificationOutboxService;
         this.clock = clock;
     }
 
@@ -157,6 +172,10 @@ public class ConsultationService {
         entity.setStatus("NEW");
         entity.setCreatedAt(now);
         Consultation saved = consultationRepository.save(entity);
+        if (notificationOutboxService != null) {
+            notificationOutboxService.enqueueConsultationAlert(
+                    saved.getBookingId(), practiceArea, office, whatsappUrl);
+        }
 
         return new BookConsultationResponse(
                 true,
@@ -194,6 +213,10 @@ public class ConsultationService {
         entity.setStatus("queued");
         entity.setCreatedAt(now);
         QuickCallback saved = quickCallbackRepository.save(entity);
+        if (notificationOutboxService != null) {
+            notificationOutboxService.enqueueQuickCallbackAlert(
+                    saved.getId(), topic, isPriority);
+        }
 
         return new QuickCallbackResponse(
                 true,
@@ -215,6 +238,15 @@ public class ConsultationService {
                 .stream()
                 .map(this::toCallbackDto)
                 .toList();
+
+        if (auditService != null) {
+            auditService.record(
+                    "INQUIRIES_VIEWED",
+                    "CONSULTATION_INQUIRIES",
+                    "recent",
+                    "SUCCESS",
+                    "Viewed recent consultations and quick callbacks");
+        }
 
         return new InquiriesResponse(
                 true,

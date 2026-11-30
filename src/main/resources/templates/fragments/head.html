@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
-<script>
+<script th:attr="nonce=${cspNonce}">
 try {
   const saved = localStorage.getItem('color-scheme');
   if (saved === 'light' || saved === 'dark') {
@@ -51,11 +51,8 @@ try {
 }
 </script>
 
-<!-- Fonts -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@24,400,0..1&display=swap" rel="stylesheet">
+<!-- Self-Hosted Fonts & Icons -->
+<link rel="stylesheet" href="css/fonts.css">
 
 <!-- Modern Layered Stylesheet -->
 <link rel="stylesheet" href="css/styles.css">

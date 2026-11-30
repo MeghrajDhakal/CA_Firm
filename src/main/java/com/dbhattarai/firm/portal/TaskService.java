@@ -1,5 +1,6 @@
 package com.dbhattarai.firm.portal;
 
+import com.dbhattarai.firm.security.AuditService;
 import com.dbhattarai.firm.security.FirmUserDetails;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,15 +21,18 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
+    private final AuditService auditService;
 
     public TaskService(
         TaskRepository taskRepository,
         ClientRepository clientRepository,
-        UserRepository userRepository
+        UserRepository userRepository,
+        AuditService auditService
     ) {
         this.taskRepository = taskRepository;
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
+        this.auditService = auditService;
     }
 
     /**
@@ -94,7 +98,15 @@ public class TaskService {
         task.setAmount(scaledAmount);
         task.setBillingStatus(BillingStatus.UNBILLED);
 
-        return AdminTaskDto.from(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        auditService.record(
+            "TASK_CREATED",
+            "TASK",
+            String.valueOf(saved.getId()),
+            "SUCCESS",
+            "Created engagement task for client " + client.getId()
+        );
+        return AdminTaskDto.from(saved);
     }
 
     /**
@@ -112,6 +124,13 @@ public class TaskService {
 
         task.setStatus(request.status());
         Task saved = taskRepository.save(task);
+        auditService.record(
+            "TASK_STATUS_UPDATED",
+            "TASK",
+            String.valueOf(saved.getId()),
+            "SUCCESS",
+            "Updated task status to " + saved.getStatus().name()
+        );
         return actor.isAdmin() ? AdminTaskDto.from(saved) : EmployeeTaskDto.from(saved);
     }
 
@@ -121,6 +140,7 @@ public class TaskService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<ClientDto> getAllClients() {
+        auditService.record("CLIENTS_VIEWED", "CLIENT", "all", "SUCCESS", "Listed client master records");
         return clientRepository.findAllByOrderByNameAsc().stream()
             .map(ClientDto::from)
             .toList();
@@ -147,7 +167,9 @@ public class TaskService {
             cleanEmail,
             cleanHub != null ? cleanHub.toLowerCase() : "guwahati"
         );
-        return ClientDto.from(clientRepository.save(client));
+        Client saved = clientRepository.save(client);
+        auditService.record("CLIENT_CREATED", "CLIENT", String.valueOf(saved.getId()), "SUCCESS", "Created client record");
+        return ClientDto.from(saved);
     }
 
     private void enforceTaskOwnership(Task task, Actor actor) {

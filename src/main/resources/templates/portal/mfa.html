@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Two-Factor Verification | D Bhattarai &amp; Co</title>
+  <link rel="stylesheet" th:href="@{/css/fonts.css}">
+  <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+  <main class="section section-surface">
+    <div class="container container-narrow">
+      <div class="section-head section-head--centered">
+        <div class="eyebrow">
+          <span>Second-Factor Verification</span>
+        </div>
+        <h1 class="section-title">TOTP Authenticator Challenge</h1>
+        <p class="section-subtitle">
+          Enter the 6-digit time-based verification code from your authenticator app for
+          <strong th:text="${username}">staff</strong>.
+        </p>
+      </div>
+
+      <div class="booking-card">
+        <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
+          <span>Invalid or expired 6-digit verification code.</span>
+        </div>
+
+        <form th:action="@{/portal/mfa}" method="post" class="form-stack" id="portalMfaForm">
+          <div class="field">
+            <label class="field-label" for="totpCode">6-Digit Authenticator Code</label>
+            <input
+              id="totpCode"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              class="form-control tabular-nums"
+              required
+              autocomplete="one-time-code"
+              autofocus>
+          </div>
+
+          <div class="booking-submit-row">
+            <button type="submit" class="btn btn-primary" id="portalMfaSubmitBtn">
+              <span>Verify &amp; Continue</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

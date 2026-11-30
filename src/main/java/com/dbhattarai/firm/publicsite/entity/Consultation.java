@@ -1,16 +1,21 @@
 package com.dbhattarai.firm.publicsite.entity;
 
+import com.dbhattarai.firm.security.EncryptedStringConverter;
+import com.dbhattarai.firm.security.PiiCryptoService;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Persistent consultation booking inquiry submitted through the public engagement hub.
+ * Persistent consultation booking inquiry submitted through the public engagement hub
+ * with AES-256-GCM encryption at rest on client PII columns.
  */
 @Entity
 @Table(name = "consultations")
@@ -23,11 +28,16 @@ public class Consultation {
     @Column(name = "booking_id", length = 32, nullable = false, unique = true)
     private String bookingId;
 
-    @Column(name = "client_name", length = 100, nullable = false)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "client_name", columnDefinition = "TEXT", nullable = false)
     private String clientName;
 
-    @Column(name = "client_phone", length = 25, nullable = false)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "client_phone", columnDefinition = "TEXT", nullable = false)
     private String clientPhone;
+
+    @Column(name = "phone_hmac", length = 64)
+    private String phoneHmac;
 
     @Column(name = "practice_area", length = 80, nullable = false)
     private String practiceArea;
@@ -38,9 +48,11 @@ public class Consultation {
     @Column(name = "mode", length = 60, nullable = false)
     private String mode;
 
-    @Column(name = "notes", length = 800)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "whatsapp_url", columnDefinition = "TEXT", nullable = false)
     private String whatsappUrl;
 
@@ -57,6 +69,19 @@ public class Consultation {
         }
         if (this.status == null || this.status.isBlank()) {
             this.status = "NEW";
+        }
+        refreshBlindIndex();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        refreshBlindIndex();
+    }
+
+    private void refreshBlindIndex() {
+        PiiCryptoService crypto = PiiCryptoService.getActiveInstance();
+        if (crypto != null) {
+            this.phoneHmac = crypto.hmacSha256(this.clientPhone);
         }
     }
 

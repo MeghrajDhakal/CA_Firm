@@ -1,16 +1,20 @@
 package com.dbhattarai.firm.portal;
 
+import com.dbhattarai.firm.security.EncryptedStringConverter;
+import com.dbhattarai.firm.security.PiiCryptoService;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Firm client entity mapped to the {@code clients} table.
+ * Firm client entity mapped to the {@code clients} table with AES-256-GCM PII encryption.
  */
 @Entity
 @Table(name = "clients")
@@ -20,23 +24,51 @@ public class Client {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false, length = 150)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "name", nullable = false, columnDefinition = "TEXT")
     private String name;
 
-    @Column(name = "pan", length = 20)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "pan", columnDefinition = "TEXT")
     private String pan;
 
-    @Column(name = "gstin", length = 25)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "gstin", columnDefinition = "TEXT")
     private String gstin;
 
-    @Column(name = "phone", nullable = false, length = 25)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "phone", nullable = false, columnDefinition = "TEXT")
     private String phone;
 
-    @Column(name = "email", length = 120)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "email", columnDefinition = "TEXT")
     private String email;
+
+    @Column(name = "pan_hmac", length = 64)
+    private String panHmac;
+
+    @Column(name = "phone_hmac", length = 64)
+    private String phoneHmac;
 
     @Column(name = "office_hub", nullable = false, length = 40)
     private String officeHub = "guwahati";
+
+    @Column(name = "constitution", length = 40)
+    private String constitution;
+
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "tan", columnDefinition = "TEXT")
+    private String tan;
+
+    @Column(name = "cin_llpin", length = 30)
+    private String cinLlpin;
+
+    @Column(name = "state_jurisdiction", length = 60)
+    private String stateJurisdiction;
+
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "authorized_signatory", columnDefinition = "TEXT")
+    private String authorizedSignatory;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -60,6 +92,20 @@ public class Client {
         }
         if (this.createdAt == null) {
             this.createdAt = Instant.now();
+        }
+        refreshBlindIndexes();
+    }
+
+    @PreUpdate
+    void preUpdate() {
+        refreshBlindIndexes();
+    }
+
+    private void refreshBlindIndexes() {
+        PiiCryptoService crypto = PiiCryptoService.getActiveInstance();
+        if (crypto != null) {
+            this.panHmac = crypto.hmacSha256(this.pan);
+            this.phoneHmac = crypto.hmacSha256(this.phone);
         }
     }
 
@@ -117,6 +163,46 @@ public class Client {
 
     public void setOfficeHub(String officeHub) {
         this.officeHub = officeHub;
+    }
+
+    public String getConstitution() {
+        return constitution;
+    }
+
+    public void setConstitution(String constitution) {
+        this.constitution = constitution;
+    }
+
+    public String getTan() {
+        return tan;
+    }
+
+    public void setTan(String tan) {
+        this.tan = tan;
+    }
+
+    public String getCinLlpin() {
+        return cinLlpin;
+    }
+
+    public void setCinLlpin(String cinLlpin) {
+        this.cinLlpin = cinLlpin;
+    }
+
+    public String getStateJurisdiction() {
+        return stateJurisdiction;
+    }
+
+    public void setStateJurisdiction(String stateJurisdiction) {
+        this.stateJurisdiction = stateJurisdiction;
+    }
+
+    public String getAuthorizedSignatory() {
+        return authorizedSignatory;
+    }
+
+    public void setAuthorizedSignatory(String authorizedSignatory) {
+        this.authorizedSignatory = authorizedSignatory;
     }
 
     public Instant getCreatedAt() {

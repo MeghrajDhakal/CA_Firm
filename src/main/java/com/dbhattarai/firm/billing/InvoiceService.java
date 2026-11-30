@@ -8,6 +8,7 @@ import com.dbhattarai.firm.portal.Task;
 import com.dbhattarai.firm.portal.TaskRepository;
 import com.dbhattarai.firm.portal.User;
 import com.dbhattarai.firm.portal.UserRepository;
+import com.dbhattarai.firm.security.AuditService;
 import com.dbhattarai.firm.security.FirmUserDetails;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -36,17 +37,20 @@ public class InvoiceService {
     private final ClientRepository clientRepository;
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final AuditService auditService;
 
     public InvoiceService(
         InvoiceRepository invoiceRepository,
         ClientRepository clientRepository,
         TaskRepository taskRepository,
-        UserRepository userRepository
+        UserRepository userRepository,
+        AuditService auditService
     ) {
         this.invoiceRepository = invoiceRepository;
         this.clientRepository = clientRepository;
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.auditService = auditService;
     }
 
     /**
@@ -179,6 +183,14 @@ public class InvoiceService {
             linkedTask.setInvoiceNumber(saved.getInvoiceNumber());
             taskRepository.save(linkedTask);
         }
+
+        auditService.record(
+            "INVOICE_CREATED",
+            "INVOICE",
+            saved.getInvoiceNumber(),
+            "SUCCESS",
+            "Created invoice total=" + saved.getTotalAmount()
+        );
 
         return InvoiceDto.from(saved);
     }

@@ -1,11 +1,13 @@
 package com.dbhattarai.firm.security;
 
+import com.dbhattarai.firm.portal.UserRepository;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,11 +21,20 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -32,43 +43,49 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Spring Security configuration enforcing RBAC, API JSON error responses, strict CORS, and security headers.
+ * Spring Security configuration enforcing RBAC, CSRF on session-based APIs,
+ * dynamic CSP nonces, proxy-aware rate limiting, fail-closed TOTP MFA (with HTTP Basic disabled),
+ * Argon2id password hashing, strict CORS, and security headers.
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private static final String CSP_POLICY =
-        "default-src 'self'; "
-            + "script-src 'self' 'unsafe-inline'; "
-            + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            + "font-src 'self' https://fonts.gstatic.com; "
-            + "img-src 'self' data:; "
-            + "connect-src 'self'; "
-            + "frame-ancestors 'self'; "
-            + "base-uri 'self'; "
-            + "form-action 'self'; "
-            + "object-src 'none'";
-
     private final ObjectProvider<ObjectMapper> objectMapperProvider;
+    private final RateLimitService rateLimitService;
+    private final MfaAuthenticationSuccessHandler mfaAuthenticationSuccessHandler;
+    private final UserRepository userRepository;
+    private final boolean trustCloudflareHeader;
     private final List<String> allowedOrigins;
 
     public SecurityConfig(
-        ObjectProvider<ObjectMapper> objectMapperProvider,
-        @Value("${app.cors.allowed-origins:http://localhost:3000,https://dbhattarai.co.in,https://www.dbhattarai.co.in}")
-        String allowedOriginsRaw
-    ) {
+            ObjectProvider<ObjectMapper> objectMapperProvider,
+            RateLimitService rateLimitService,
+            MfaAuthenticationSuccessHandler mfaAuthenticationSuccessHandler,
+            UserRepository userRepository,
+            @Value("${app.rate-limit.trust-cloudflare-header:false}") boolean trustCloudflareHeader,
+            @Value("${app.cors.allowed-origins:http://localhost:3000,https://dbhattarai.co.in,https://www.dbhattarai.co.in}")
+            String allowedOriginsRaw) {
         this.objectMapperProvider = objectMapperProvider;
+        this.rateLimitService = rateLimitService;
+        this.mfaAuthenticationSuccessHandler = mfaAuthenticationSuccessHandler;
+        this.userRepository = userRepository;
+        this.trustCloudflareHeader = trustCloudflareHeader;
         this.allowedOrigins = Arrays.stream(allowedOriginsRaw.split(","))
-            .map(String::trim)
-            .filter(origin -> !origin.isEmpty() && !"*".equals(origin))
-            .toList();
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty() && !"*".equals(origin))
+                .toList();
     }
 
     @Bean
-    public BCryptPasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    public PasswordEncoder passwordEncoder() {
+        Map<String, PasswordEncoder> encoders = new HashMap<>();
+        encoders.put("argon2", Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8());
+        encoders.put("bcrypt", new BCryptPasswordEncoder());
+        DelegatingPasswordEncoder delegating = new DelegatingPasswordEncoder("argon2", encoders);
+        delegating.setDefaultPasswordEncoderForMatches(encoders.get("argon2"));
+        return delegating;
     }
 
     @Bean
@@ -77,8 +94,20 @@ public class SecurityConfig {
         AccessDeniedHandler deniedHandler = apiAwareAccessDeniedHandler();
 
         http
+            .addFilterBefore(new CspNonceFilter(), HeaderWriterFilter.class)
+            .addFilterBefore(
+                new PublicPostRateLimitFilter(rateLimitService, trustCloudflareHeader),
+                UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(new MfaEnforcementFilter(userRepository), AnonymousAuthenticationFilter.class)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                .ignoringRequestMatchers(request -> "POST".equalsIgnoreCase(request.getMethod())
+                    && ("/api/consultations/book".equals(request.getRequestURI())
+                        || "/api/consultations/quick-callback".equals(request.getRequestURI())
+                        || "/api/assistant/ask".equals(request.getRequestURI())))
+            )
             .headers(headers -> headers
                 .contentTypeOptions(Customizer.withDefaults())
                 .frameOptions(frame -> frame.sameOrigin())
@@ -86,7 +115,6 @@ public class SecurityConfig {
                     .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .permissionsPolicyHeader(permissions -> permissions
                     .policy("camera=(), microphone=(), geolocation=()"))
-                .contentSecurityPolicy(csp -> csp.policyDirectives(CSP_POLICY))
                 .httpStrictTransportSecurity(hsts -> hsts
                     .includeSubDomains(true)
                     .maxAgeInSeconds(31536000)
@@ -103,17 +131,23 @@ public class SecurityConfig {
                     "/error",
                     "/css/**",
                     "/js/**",
+                    "/fonts/**",
                     "/assets/**",
                     "/favicon.ico",
                     "/api/compliance/**",
                     "/api/offices/**",
+                    "/api/assistant/**",
                     "/portal/login"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/consultations/practice-areas").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/consultations/book", "/api/consultations/quick-callback")
                 .permitAll()
-                .requestMatchers("/api/billing/**", "/api/consultations/inquiries", "/api/consultations/inquiries/**")
+                .requestMatchers("/api/billing/**", "/api/consultations/inquiries", "/api/consultations/inquiries/**",
+                        "/api/portal/outbox/**", "/api/portal/audit-events", "/api/portal/udin/**", "/api/portal/clients/**")
                 .hasRole("ADMIN")
+                .requestMatchers("/api/portal/my/**").hasRole("CLIENT")
+                .requestMatchers("/api/portal/tasks/**", "/api/portal/engagements/**", "/api/portal/vault/**")
+                .hasAnyRole("ADMIN", "EMPLOYEE")
                 .requestMatchers("/portal", "/portal/**", "/api/portal/**").authenticated()
                 .anyRequest().authenticated()
             )
@@ -121,11 +155,10 @@ public class SecurityConfig {
                 .authenticationEntryPoint(entryPoint)
                 .accessDeniedHandler(deniedHandler)
             )
-            .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
             .formLogin(form -> form
                 .loginPage("/portal/login")
                 .loginProcessingUrl("/portal/login")
-                .defaultSuccessUrl("/portal")
+                .successHandler(mfaAuthenticationSuccessHandler)
                 .failureUrl("/portal/login?error")
                 .permitAll()
             )
@@ -145,13 +178,20 @@ public class SecurityConfig {
             allowedOrigins.isEmpty() ? List.of("http://localhost:3000") : allowedOrigins
         );
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "X-CSRF-TOKEN"));
+        configuration.setAllowedHeaders(List.of(
+            "Authorization", "Content-Type", "X-Requested-With", "X-CSRF-TOKEN", "X-XSRF-TOKEN"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    @Bean
+    public RequestRejectedHandler requestRejectedHandler() {
+        return (request, response, requestRejectedException) ->
+                writeJsonError(response, HttpStatus.BAD_REQUEST, "Malformed or rejected request URL.");
     }
 
     private AuthenticationEntryPoint apiAwareAuthenticationEntryPoint() {

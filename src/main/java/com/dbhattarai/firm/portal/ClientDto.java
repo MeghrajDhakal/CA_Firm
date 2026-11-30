@@ -13,6 +13,11 @@ public record ClientDto(
     String phone,
     String email,
     String officeHub,
+    String constitution,
+    String tan,
+    String cinLlpin,
+    String stateJurisdiction,
+    String authorizedSignatory,
     Instant createdAt
 ) {
 
@@ -25,6 +30,11 @@ public record ClientDto(
             client.getPhone(),
             client.getEmail(),
             client.getOfficeHub(),
+            client.getConstitution(),
+            client.getTan(),
+            client.getCinLlpin(),
+            client.getStateJurisdiction(),
+            client.getAuthorizedSignatory(),
             client.getCreatedAt()
         );
     }

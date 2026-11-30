@@ -17,6 +17,7 @@ public class FirmUserDetails implements UserDetails {
     private static final long serialVersionUID = 1L;
 
     private final Long id;
+    private final Long clientId;
     private final String username;
     private final String password;
     private final String role;
@@ -27,6 +28,7 @@ public class FirmUserDetails implements UserDetails {
     public FirmUserDetails(User user) {
         this(
             user.getId(),
+            user.getClientId(),
             user.getUsername(),
             user.getPasswordHash(),
             user.getRole(),
@@ -43,7 +45,20 @@ public class FirmUserDetails implements UserDetails {
         String fullName,
         boolean enabled
     ) {
+        this(id, null, username, password, role, fullName, enabled);
+    }
+
+    public FirmUserDetails(
+        Long id,
+        Long clientId,
+        String username,
+        String password,
+        String role,
+        String fullName,
+        boolean enabled
+    ) {
         this.id = id;
+        this.clientId = clientId;
         this.username = username;
         this.password = password;
         this.role = normalizeRole(role);
@@ -62,6 +77,10 @@ public class FirmUserDetails implements UserDetails {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getClientId() {
+        return clientId;
     }
 
     public String getRole() {
