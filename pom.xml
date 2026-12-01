@@ -21,7 +21,7 @@
         <java.version>25</java.version>
         <poi.version>6.0.0</poi.version>
         <commons-csv.version>1.14.1</commons-csv.version>
-        <bouncycastle.version>1.83</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <spring-ai.version>2.1.0</spring-ai.version>
         <embedded-postgres.version>2.2.3</embedded-postgres.version>
     </properties>
