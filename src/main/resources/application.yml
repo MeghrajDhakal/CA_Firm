@@ -3,7 +3,7 @@ server:
   forward-headers-strategy: native
   tomcat:
     remoteip:
-      internal-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.1[6-9]\.\d{1,3}\.\d{1,3}|172\.2[0-9]\.\d{1,3}\.\d{1,3}|172\.3[0-1]\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1
+      internal-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.1[6-9]\.\d{1,3}\.\d{1,3}|172\.2[0-9]\.\d{1,3}\.\d{1,3}|172\.3[0-1]\.\d{1,3}\.\d{1,3}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1
       remote-ip-header: x-forwarded-for
       protocol-header: x-forwarded-proto
   servlet:
@@ -70,10 +70,15 @@ app:
   bootstrap:
     enabled: ${APP_BOOTSTRAP_ENABLED:true}
     allow-generated-dev-password: false
+    force-password-change: ${APP_BOOTSTRAP_FORCE_PASSWORD_CHANGE:true}
     admin:
       username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
       password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
       full-name: ${APP_BOOTSTRAP_ADMIN_FULL_NAME:CA Deepak Bhattarai}
+  backup:
+    status-file: ${BACKUP_STATUS_FILE:}
+  demo-seed:
+    enabled: ${APP_DEMO_SEED_ENABLED:false}
   vault:
     storage-dir: ${VAULT_STORAGE_DIR:${java.io.tmpdir}/ca-firm-vault}
     clamav:

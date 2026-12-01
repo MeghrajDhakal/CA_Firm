@@ -1,0 +1,48 @@
+# Render Blueprint for $0 Free-Tier Deployment (Render Docker Web Service + Neon Free PostgreSQL)
+# Deploy via: https://dashboard.render.com/blueprints -> Connect this GitHub repository.
+
+services:
+  - type: web
+    name: ca-deepak-bhattarai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Tuned for Render Free 512 MB RAM container (leaves headroom for Metaspace + Argon2id)
+      - key: JAVA_OPTS
+        value: >-
+          -Xms128m
+          -Xmx256m
+          -XX:MaxMetaspaceSize=128m
+          -XX:ReservedCodeCacheSize=48m
+          -XX:+UseSerialGC
+          -XX:+ExitOnOutOfMemoryError
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: VAULT_STORAGE_DIR
+        value: /var/lib/ca-firm/vault
+      - key: CLAMAV_ENABLED
+        value: "false"
+      - key: APP_ACTIVE_KEY_VERSION
+        value: v1
+      - key: APP_DEMO_SEED_ENABLED
+        value: "true"
+      - key: APP_BOOTSTRAP_ADMIN_USERNAME
+        value: partner.admin
+      # Auto-generated 256-bit HMAC blind-index pepper
+      - key: APP_HMAC_PEPPER
+        generateValue: true
+      # Prompted securely in Render UI during Blueprint creation (never committed to Git):
+      # 1) Paste your Neon PostgreSQL connection string (postgresql://user:pass@ep-...neon.tech/neondb?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # 2) Paste output of: openssl rand -base64 32
+      - key: APP_PII_ENCRYPTION_KEY
+        sync: false
+      # 3) Choose a strong initial admin password (14+ chars, not a common dictionary word)
+      - key: APP_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false

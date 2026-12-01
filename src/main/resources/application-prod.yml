@@ -10,6 +10,13 @@ server:
         same-site: strict
 
 spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:30000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:240000}
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:60000}
   thymeleaf:
     cache: true
   jpa:
@@ -20,7 +27,7 @@ spring:
 
 app:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://dbhattarai.co.in,https://www.dbhattarai.co.in}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:${RENDER_EXTERNAL_URL:https://dbhattarai.co.in,https://www.dbhattarai.co.in}}
   security:
     allow-default-dev-key: false
     active-key-version: ${APP_ACTIVE_KEY_VERSION:v1}
@@ -29,6 +36,9 @@ app:
     hmac-pepper: ${APP_HMAC_PEPPER}
   bootstrap:
     allow-generated-dev-password: false
+    force-password-change: ${APP_BOOTSTRAP_FORCE_PASSWORD_CHANGE:true}
+  backup:
+    status-file: ${BACKUP_STATUS_FILE:/var/lib/ca-firm/vault/.last-backup-timestamp}
   vault:
     storage-dir: ${VAULT_STORAGE_DIR:/var/lib/ca-firm/vault}
     clamav:
