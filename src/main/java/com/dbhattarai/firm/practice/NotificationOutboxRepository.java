@@ -8,4 +8,6 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
     List<NotificationOutbox> findByStatusOrderByCreatedAtAsc(String status);
 
     List<NotificationOutbox> findTop50ByOrderByCreatedAtDescIdDesc();
+
+    long countByStatus(String status);
 }

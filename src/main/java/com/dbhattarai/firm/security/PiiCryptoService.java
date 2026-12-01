@@ -13,8 +13,10 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.Cipher;
@@ -82,6 +84,13 @@ public class PiiCryptoService {
 
     public String getActiveKeyVersion() {
         return activeKeyVersion;
+    }
+
+    /**
+     * Returns configured key version labels (never raw key material) in sorted order.
+     */
+    public List<String> getKeyRingVersions() {
+        return keyRing.keySet().stream().sorted().toList();
     }
 
     /**
@@ -216,6 +225,33 @@ public class PiiCryptoService {
             }
         }
         throw new IllegalStateException("Failed to decrypt legacy vault blob with configured keys");
+    }
+
+    /**
+     * Inspects a versioned vault blob header and returns its embedded key version if valid.
+     */
+    public Optional<String> extractBlobKeyVersion(byte[] storedBytes) {
+        if (storedBytes == null || !hasBlobMagic(storedBytes) || storedBytes.length <= BLOB_MAGIC.length + 2) {
+            return Optional.empty();
+        }
+        int versionLen = storedBytes[BLOB_MAGIC.length] & 0xFF;
+        int headerLen = BLOB_MAGIC.length + 1 + versionLen;
+        if (versionLen == 0 || storedBytes.length <= headerLen + GCM_IV_LENGTH) {
+            return Optional.empty();
+        }
+        return Optional.of(new String(storedBytes, BLOB_MAGIC.length + 1, versionLen, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Returns {@code true} if the vault blob is legacy-untagged or encrypted under a non-active key version.
+     */
+    public boolean blobNeedsReencryption(byte[] storedBytes) {
+        if (storedBytes == null) {
+            return false;
+        }
+        return !extractBlobKeyVersion(storedBytes)
+                .map(activeKeyVersion::equals)
+                .orElse(false);
     }
 
     public byte[] decryptBytes(byte[] ivAndCiphertext) {

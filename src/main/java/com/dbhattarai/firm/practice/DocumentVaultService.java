@@ -108,57 +108,15 @@ public class DocumentVaultService {
         String rawContentType = file.getContentType() != null
                 ? file.getContentType().toLowerCase(Locale.ROOT).split(";")[0].trim()
                 : "";
-        if (!ALLOWED_CONTENT_TYPES.contains(rawContentType)) {
-            throw new IllegalArgumentException("Unsupported document MIME type: " + rawContentType);
-        }
-
         byte[] rawBytes;
         try {
             rawBytes = file.getBytes();
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to read uploaded document bytes", ex);
         }
-
-        validateMagicBytes(rawContentType, rawBytes);
-        String safeFilename = sanitizeFilename(file.getOriginalFilename());
-        malwareScanner.scanOrThrow(rawBytes, safeFilename);
-
-        String storageKey = UUID.randomUUID() + ".enc";
-        Path targetPath = storageDir.resolve(storageKey).normalize();
-        if (!targetPath.startsWith(storageDir)) {
-            throw new IllegalStateException("Invalid storage path resolution");
-        }
-
-        byte[] encryptedBytes = piiCryptoService.encryptVersionedBlob(rawBytes);
-        try {
-            Files.createDirectories(storageDir);
-            Files.write(targetPath, encryptedBytes);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Failed to write encrypted document to vault", ex);
-        }
-
         User uploader = userRepository.findById(actor.userId())
                 .orElseThrow(() -> new AccessDeniedException("Authenticated user not found"));
-
-        VaultDocument entity = new VaultDocument();
-        entity.setClient(client);
-        entity.setEngagement(engagement);
-        entity.setOriginalFilename(safeFilename);
-        entity.setContentType(rawContentType);
-        entity.setByteSize(rawBytes.length);
-        entity.setSha256Checksum(PiiCryptoService.sha256Hex(rawBytes));
-        entity.setStorageKey(storageKey);
-        entity.setUploadedBy(uploader);
-        entity.setRetentionUntil(LocalDate.now(IST_ZONE).plusYears(8));
-
-        VaultDocument saved = vaultDocumentRepository.save(entity);
-        auditService.record(
-                "DOCUMENT_UPLOADED",
-                "VAULT_DOCUMENT",
-                String.valueOf(saved.getId()),
-                "SUCCESS",
-                "Uploaded encrypted file sha256=" + saved.getSha256Checksum());
-        return VaultDocumentDto.from(saved);
+        return persistVerifiedBytes(client, engagement, uploader, file.getOriginalFilename(), rawContentType, rawBytes);
     }
 
     @Transactional(readOnly = true)
@@ -250,6 +208,23 @@ public class DocumentVaultService {
         return new DownloadedVaultDocument(doc.getOriginalFilename(), doc.getContentType(), decryptedBytes);
     }
 
+    @Transactional
+    public VaultDocumentDto storeSystemDrillDocument(
+            Long clientId,
+            Long uploaderUserId,
+            String filename,
+            String contentType,
+            byte[] rawBytes) {
+        if (rawBytes == null || rawBytes.length == 0) {
+            throw new IllegalArgumentException("Document bytes must not be empty");
+        }
+        Client client = clientRepository.findById(clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found: " + clientId));
+        User uploader = userRepository.findById(uploaderUserId)
+                .orElseThrow(() -> new AccessDeniedException("Uploader user not found"));
+        return persistVerifiedBytes(client, null, uploader, filename, contentType, rawBytes);
+    }
+
     private VaultDocumentDto persistEncryptedDocument(
             Client client,
             Engagement engagement,
@@ -258,17 +233,30 @@ public class DocumentVaultService {
         String rawContentType = file.getContentType() != null
                 ? file.getContentType().toLowerCase(Locale.ROOT).split(";")[0].trim()
                 : "";
-        if (!ALLOWED_CONTENT_TYPES.contains(rawContentType)) {
-            throw new IllegalArgumentException("Unsupported document MIME type: " + rawContentType);
-        }
         byte[] rawBytes;
         try {
             rawBytes = file.getBytes();
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to read uploaded document bytes", ex);
         }
+        return persistVerifiedBytes(client, engagement, uploader, file.getOriginalFilename(), rawContentType, rawBytes);
+    }
+
+    private VaultDocumentDto persistVerifiedBytes(
+            Client client,
+            Engagement engagement,
+            User uploader,
+            String originalFilename,
+            String contentTypeRaw,
+            byte[] rawBytes) {
+        String rawContentType = contentTypeRaw != null
+                ? contentTypeRaw.toLowerCase(Locale.ROOT).split(";")[0].trim()
+                : "";
+        if (!ALLOWED_CONTENT_TYPES.contains(rawContentType)) {
+            throw new IllegalArgumentException("Unsupported document MIME type: " + rawContentType);
+        }
         validateMagicBytes(rawContentType, rawBytes);
-        String safeFilename = sanitizeFilename(file.getOriginalFilename());
+        String safeFilename = sanitizeFilename(originalFilename);
         malwareScanner.scanOrThrow(rawBytes, safeFilename);
 
         String storageKey = UUID.randomUUID() + ".enc";

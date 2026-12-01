@@ -759,6 +759,40 @@
     });
   }
 
+  function wireCreateClientForm() {
+    var form = document.getElementById('createClientForm');
+    if (!form) {
+      return;
+    }
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      hideBanner();
+      var submitBtn = document.getElementById('createClientSubmitBtn');
+      submitBtn.disabled = true;
+      try {
+        var created = await portalFetchJson('/api/portal/clients', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('newClientName').value.trim(),
+            phone: document.getElementById('newClientPhone').value.trim(),
+            pan: document.getElementById('newClientPan').value.trim() || null,
+            gstin: document.getElementById('newClientGstin').value.trim() || null,
+            email: document.getElementById('newClientEmail').value.trim() || null,
+            officeHub: document.getElementById('newClientHub').value
+          })
+        });
+        form.reset();
+        showBanner('Created client "' + created.name + '" (' + created.officeHub + ').', 'success');
+        await refreshAdminWorkspace();
+      } catch (err) {
+        showBanner(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
   function wireCreateTaskForm() {
     var form = document.getElementById('createTaskForm');
     if (!form) {
@@ -971,6 +1005,7 @@
     }
 
     wireDiagnosticButtons();
+    wireCreateClientForm();
     wireCreateTaskForm();
     wireCreateStaffUserForm();
     wireResetMfaDialog();

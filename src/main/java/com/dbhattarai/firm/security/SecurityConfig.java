@@ -175,7 +175,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/consultations/book", "/api/consultations/quick-callback")
                 .permitAll()
                 .requestMatchers("/api/billing/**", "/api/consultations/inquiries", "/api/consultations/inquiries/**",
-                        "/api/portal/outbox/**", "/api/portal/audit-events", "/api/portal/udin/**",
+                        "/api/portal/outbox/**", "/api/portal/audit-events", "/api/portal/audit-events/**",
+                        "/api/portal/system-status", "/api/portal/udin/**",
                         "/api/portal/clients/**", "/api/portal/users/**")
                 .hasRole("ADMIN")
                 .requestMatchers("/api/portal/my/**").hasRole("CLIENT")

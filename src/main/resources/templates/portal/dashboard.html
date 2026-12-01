@@ -96,6 +96,8 @@
           <a class="btn btn-secondary btn-sm" th:href="@{/api/portal/udin}">UDIN Registry API</a>
           <a class="btn btn-secondary btn-sm" th:href="@{/api/portal/outbox}">Outbox API</a>
           <a class="btn btn-secondary btn-sm" th:href="@{/api/portal/audit-events}">Audit Ledger API</a>
+          <a class="btn btn-secondary btn-sm" th:href="@{/api/portal/audit-events/export}">Export Audit CSV</a>
+          <button type="button" class="btn btn-secondary btn-sm" data-portal-fetch="system-status" data-endpoint="/api/portal/system-status" data-target="portalAdminOutput" id="systemStatusBtn">System Status</button>
           <a class="btn btn-secondary btn-sm" th:href="@{/api/consultations/inquiries}">Consultation Inquiries API</a>
         </div>
         <div style="margin-top:1rem;">
@@ -126,6 +128,46 @@
           <div id="adminTasksContainer" class="portal-table-wrap">
             <p class="portal-muted">Loading practice tasks...</p>
           </div>
+        </div>
+
+        <hr class="portal-divider">
+
+        <!-- Admin Create Client Form -->
+        <div id="adminCreateClientCard">
+          <h3 class="service-title">Add Client Record</h3>
+          <p class="portal-muted">Register a new firm client (encrypted PII + HMAC blind indexes) for engagement tasks and invoicing.</p>
+          <form id="createClientForm" class="portal-form-grid">
+            <div class="portal-field">
+              <label for="newClientName">Client Name</label>
+              <input id="newClientName" type="text" class="form-control" maxlength="150" required placeholder="e.g. Kamakhya Tea Estates Pvt Ltd">
+            </div>
+            <div class="portal-field">
+              <label for="newClientPhone">Phone</label>
+              <input id="newClientPhone" type="text" class="form-control" maxlength="25" required placeholder="+91 98640 00000">
+            </div>
+            <div class="portal-field">
+              <label for="newClientPan">PAN (optional)</label>
+              <input id="newClientPan" type="text" class="form-control" maxlength="20" placeholder="ABCDE1234F">
+            </div>
+            <div class="portal-field">
+              <label for="newClientGstin">GSTIN (optional)</label>
+              <input id="newClientGstin" type="text" class="form-control" maxlength="25" placeholder="18ABCDE1234F1Z5">
+            </div>
+            <div class="portal-field">
+              <label for="newClientEmail">Email (optional)</label>
+              <input id="newClientEmail" type="email" class="form-control" maxlength="120" placeholder="accounts@example.in">
+            </div>
+            <div class="portal-field">
+              <label for="newClientHub">Office Hub</label>
+              <select id="newClientHub" class="form-control">
+                <option value="guwahati">Guwahati</option>
+                <option value="naharlagun">Naharlagun</option>
+              </select>
+            </div>
+            <div class="portal-field--wide">
+              <button type="submit" class="btn btn-primary btn-sm" id="createClientSubmitBtn">Create Client</button>
+            </div>
+          </form>
         </div>
 
         <hr class="portal-divider">

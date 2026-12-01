@@ -6,10 +6,12 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @ConditionalOnProperty(name = "app.bootstrap.enabled", havingValue = "true", matchIfMissing = true)
+@Order(10)
 public class AdminBootstrapRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrapRunner.class);
@@ -33,7 +36,28 @@ public class AdminBootstrapRunner implements ApplicationRunner {
     private final String adminPassword;
     private final String adminFullName;
     private final boolean allowGeneratedDevPassword;
+    private final boolean forcePasswordChange;
 
+    public AdminBootstrapRunner(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AuditService auditService,
+            String adminUsername,
+            String adminPassword,
+            String adminFullName,
+            boolean allowGeneratedDevPassword) {
+        this(
+                userRepository,
+                passwordEncoder,
+                auditService,
+                adminUsername,
+                adminPassword,
+                adminFullName,
+                allowGeneratedDevPassword,
+                true);
+    }
+
+    @Autowired
     public AdminBootstrapRunner(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -41,7 +65,8 @@ public class AdminBootstrapRunner implements ApplicationRunner {
             @Value("${app.bootstrap.admin.username:}") String adminUsername,
             @Value("${app.bootstrap.admin.password:}") String adminPassword,
             @Value("${app.bootstrap.admin.full-name:CA Deepak Bhattarai}") String adminFullName,
-            @Value("${app.bootstrap.allow-generated-dev-password:false}") boolean allowGeneratedDevPassword) {
+            @Value("${app.bootstrap.allow-generated-dev-password:false}") boolean allowGeneratedDevPassword,
+            @Value("${app.bootstrap.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
@@ -51,6 +76,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
                 ? adminFullName.trim()
                 : "CA Deepak Bhattarai";
         this.allowGeneratedDevPassword = allowGeneratedDevPassword;
+        this.forcePasswordChange = forcePasswordChange;
     }
 
     @Override
@@ -92,6 +118,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
                 adminFullName,
                 "ROLE_ADMIN",
                 true);
+        admin.setMustChangePassword(forcePasswordChange);
         userRepository.save(admin);
         auditService.recordAs(
                 "system-bootstrap",

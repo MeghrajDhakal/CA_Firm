@@ -2,6 +2,7 @@ package com.dbhattarai.firm.portal;
 
 import com.dbhattarai.firm.practice.ClientPortalController;
 import com.dbhattarai.firm.practice.PracticeController;
+import com.dbhattarai.firm.security.AuditController;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -21,7 +22,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
     TaskController.class,
     UserController.class,
     PracticeController.class,
-    ClientPortalController.class
+    ClientPortalController.class,
+    AuditController.class,
+    SystemStatusController.class
 })
 public class PortalExceptionHandler {
 
