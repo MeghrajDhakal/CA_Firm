@@ -1,0 +1,40 @@
+# Prod-like profile for headless browser E2E smoke testing over HTTP localhost.
+# Mirrors production security hardening (fail-closed keys, forced MFA, password rotation,
+# Flyway validate, Argon2id, strict CSP & CSRF) while allowing localhost HTTP + short
+# auth rate-limit windows for CI verification.
+server:
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        name: DBC_SESSION
+        http-only: true
+        secure: false
+        same-site: strict
+
+spring:
+  thymeleaf:
+    cache: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  security:
+    allow-default-dev-key: false
+    active-key-version: ${APP_ACTIVE_KEY_VERSION:v1}
+    pii-encryption-key: ${APP_PII_ENCRYPTION_KEY}
+    pii-key-ring: ${APP_PII_KEY_RING:}
+    hmac-pepper: ${APP_HMAC_PEPPER}
+  bootstrap:
+    enabled: true
+    allow-generated-dev-password: false
+    force-password-change: true
+  vault:
+    storage-dir: ${VAULT_STORAGE_DIR:/var/lib/ca-firm/vault}
+    clamav:
+      enabled: false

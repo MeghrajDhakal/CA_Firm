@@ -1,0 +1,53 @@
+services:
+  postgres-e2e:
+    image: pgvector/pgvector:pg17
+    container_name: ca-firm-postgres-e2e
+    environment:
+      POSTGRES_DB: ca_firm_e2e
+      POSTGRES_USER: ca_firm_e2e
+      # Clearly-fake test password for ephemeral E2E CI container only
+      POSTGRES_PASSWORD: e2e-test-only-db-password
+      TZ: Asia/Kolkata
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ca_firm_e2e -d ca_firm_e2e"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  app-e2e:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ca-firm-app-e2e
+    depends_on:
+      postgres-e2e:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e
+      PORT: 3000
+      DB_URL: jdbc:postgresql://postgres-e2e:5432/ca_firm_e2e
+      DB_USERNAME: ca_firm_e2e
+      DB_PASSWORD: e2e-test-only-db-password
+      # Test-only 32-byte key (decodes to ASCII "CA_FIRM_E2E_TEST_AES_KEY_32BYTES") - NOT A REAL SECRET
+      APP_ACTIVE_KEY_VERSION: v1
+      APP_PII_ENCRYPTION_KEY: Q0FfRklSTV9FMkVfVEVTVF9BRVNfS0VZXzMyQllURVM=
+      APP_PII_KEY_RING: v1:Q0FfRklSTV9FMkVfVEVTVF9BRVNfS0VZXzMyQllURVM=
+      # Test-only HMAC pepper for ephemeral E2E CI runs - NOT A REAL SECRET
+      APP_HMAC_PEPPER: e2e-test-only-hmac-pepper-not-for-production
+      # Clearly-fake test bootstrap admin credentials for ephemeral E2E stack
+      APP_BOOTSTRAP_ADMIN_USERNAME: ${E2E_BOOTSTRAP_ADMIN_USERNAME:-e2e.partner.admin}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${E2E_BOOTSTRAP_ADMIN_PASSWORD:-E2eBootstrapPass#2026}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+      # Shorten auth lockout window in E2E so lockout + recovery test finishes cleanly in seconds
+      AUTH_RATE_LIMIT_USER_IP: "5"
+      AUTH_RATE_LIMIT_IP: "30"
+      AUTH_RATE_WINDOW_SECONDS: ${E2E_RATE_WINDOW_SECONDS:-4}
+      VAULT_STORAGE_DIR: /var/lib/ca-firm/vault
+    healthcheck:
+      test: ["CMD", "java", "-cp", "/app", "HealthCheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 25s
+      retries: 15
