@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dbhattarai.firm.billing.InvoiceRepository;
@@ -34,6 +35,8 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -178,8 +181,9 @@ class SecurityHardeningAndPortalUiAssetsTest extends AbstractIntegrationTest {
                 .session(adminSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentCode\":\"" + validAdminCode + "\"}"))
             .andExpect(status().isOk()).andReturn();
-        String rotatedSecret = objectMapper.readTree(reEnrollRes.getResponse().getContentAsString())
-            .path("secret").asString();
+        var reEnrollJson = objectMapper.readTree(reEnrollRes.getResponse().getContentAsString());
+        String rotatedSecret = reEnrollJson.path("secret").asString();
+        assertThat(reEnrollJson.path("qrCodeDataUri").asString()).startsWith("data:image/svg+xml;base64,");
         String confirmCode = totpMfaService.generateCurrentCode(rotatedSecret, Instant.now().getEpochSecond());
 
         mockMvc.perform(post("/api/portal/mfa/confirm")
@@ -235,5 +239,107 @@ class SecurityHardeningAndPortalUiAssetsTest extends AbstractIntegrationTest {
             .contains("location = /portal/login")
             .contains("location = /portal/mfa")
             .contains("real_ip_header CF-Connecting-IP");
+    }
+
+    @Test
+    void mfaEnrollmentRendersOfflineSvgQrCodeCopyButtonAndCspNonce() throws Exception {
+        // 1. Un-enrolled staff user logs in -> GET /portal/mfa shows QR code, copy button, and CSP-nonced script
+        MvcResult unEnrolledLogin = mockMvc.perform(post("/portal/login")
+                .with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.147"); return req; })
+                .param("username", employeeUser.getUsername())
+                .param("password", "StaffPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+        MockHttpSession unEnrolledSession = (MockHttpSession) unEnrolledLogin.getRequest().getSession(false);
+        assertThat(unEnrolledSession).isNotNull();
+
+        MvcResult mfaEnrollPage = mockMvc.perform(get("/portal/mfa").session(unEnrolledSession))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        String cspHeader = mfaEnrollPage.getResponse().getHeader("Content-Security-Policy");
+        assertThat(cspHeader)
+            .isNotBlank()
+            .contains("img-src 'self' data:");
+        Matcher nonceMatcher = Pattern.compile("script-src 'self' 'nonce-([^']+)'").matcher(cspHeader);
+        assertThat(nonceMatcher.find()).as("CSP header must include script-src nonce").isTrue();
+        String headerNonce = nonceMatcher.group(1);
+
+        String html = mfaEnrollPage.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html)
+            .contains("/css/portal.css")
+            .contains("id=\"mfaQrCodeImage\"")
+            .contains("data:image/svg+xml;base64,")
+            .contains("id=\"copyMfaSecretBtn\"")
+            .contains("id=\"copyMfaSecretStatus\"")
+            .contains("id=\"mfaEnrollmentSecret\"")
+            .contains("id=\"mfaOtpAuthUri\"")
+            .contains("<script nonce=\"" + headerNonce + "\">")
+            .doesNotContain("onclick=")
+            .doesNotContain("innerHTML");
+
+        Matcher qrSrcMatcher = Pattern.compile(
+                "id=\"mfaQrCodeImage\"[^>]*src=\"(data:image/svg\\+xml;base64,[^\"]+)\"")
+            .matcher(html);
+        assertThat(qrSrcMatcher.find()).as("mfaQrCodeImage must carry data:image/svg+xml;base64 src").isTrue();
+        assertValidQrSvgDataUri(qrSrcMatcher.group(1));
+
+        // 2. POST /api/portal/mfa/enroll (initial enrollment) includes qrCodeDataUri
+        MvcResult enrollApiRes = mockMvc.perform(post("/api/portal/mfa/enroll")
+                .session(unEnrolledSession)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.secret").isNotEmpty())
+            .andExpect(jsonPath("$.otpauthUri").isNotEmpty())
+            .andReturn();
+
+        String apiQrDataUri = objectMapper.readTree(enrollApiRes.getResponse().getContentAsString())
+            .path("qrCodeDataUri").asString();
+        assertValidQrSvgDataUri(apiQrDataUri);
+
+        // 3. Already MFA-enrolled user -> GET /portal/mfa omits QR image and enrollment secret
+        adminUser.setTotpSecret(totpMfaService.generateSecret());
+        adminUser.setMfaEnabled(true);
+        userRepository.save(adminUser);
+
+        MvcResult enrolledLogin = mockMvc.perform(post("/portal/login")
+                .with(csrf())
+                .with(req -> { req.setRemoteAddr("198.51.100.148"); return req; })
+                .param("username", adminUser.getUsername())
+                .param("password", "AdminPass#2026"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/portal/mfa"))
+            .andReturn();
+        MockHttpSession enrolledSession = (MockHttpSession) enrolledLogin.getRequest().getSession(false);
+        assertThat(enrolledSession).isNotNull();
+
+        mockMvc.perform(get("/portal/mfa").session(enrolledSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("id=\"portalMfaForm\"")))
+            .andExpect(content().string(containsString("id=\"totpCode\"")))
+            .andExpect(content().string(not(containsString("mfaQrCodeImage"))))
+            .andExpect(content().string(not(containsString("mfaEnrollmentSecret"))))
+            .andExpect(content().string(not(containsString("copyMfaSecretBtn"))))
+            .andExpect(content().string(not(containsString("data:image/svg+xml;base64,"))));
+    }
+
+    private static void assertValidQrSvgDataUri(String dataUri) {
+        String prefix = "data:image/svg+xml;base64,";
+        assertThat(dataUri).startsWith(prefix);
+        byte[] decoded = Base64.getDecoder().decode(dataUri.substring(prefix.length()));
+        String svg = new String(decoded, StandardCharsets.UTF_8);
+        assertThat(svg)
+            .startsWith("<svg")
+            .contains("xmlns=\"http://www.w3.org/2000/svg\"")
+            .contains("<rect")
+            .contains("fill=\"#ffffff\"")
+            .contains("<path")
+            .contains("fill=\"#000000\"")
+            .endsWith("</svg>");
     }
 }

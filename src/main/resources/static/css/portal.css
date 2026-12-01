@@ -192,3 +192,58 @@
 .portal-dialog::backdrop {
   background: rgba(15, 23, 42, 0.55);
 }
+
+.mfa-enrollment-box {
+  margin-bottom: 1.25rem;
+}
+
+.mfa-qr-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 1rem;
+  padding: 0.75rem;
+  width: fit-content;
+  background: #ffffff;
+  border: 1px solid var(--border-hairline, #e2e8f0);
+  border-radius: 10px;
+}
+
+.mfa-qr-img {
+  display: block;
+  width: 200px;
+  height: 200px;
+  background: #ffffff;
+  image-rendering: pixelated;
+}
+
+.mfa-secret-label {
+  margin-bottom: 0.35rem;
+}
+
+.mfa-secret-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.25rem;
+}
+
+.mfa-secret-code {
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  background: var(--bg-surface-subtle, #f8fafc);
+  border: 1px solid var(--border-hairline, #e2e8f0);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.mfa-uri-hint {
+  margin-top: 0.65rem;
+}
+
+.mfa-uri-text {
+  word-break: break-all;
+  font-size: 0.8rem;
+}

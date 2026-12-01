@@ -85,6 +85,13 @@
             <version>${spring-ai.version}</version>
         </dependency>
 
+        <!-- Offline QR Code Encoder (TOTP enrollment; no AWT, zero transitive deps) -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <!-- Document Exports (Excel & CSV) -->
         <dependency>
             <groupId>org.apache.poi</groupId>

@@ -1,5 +1,11 @@
 package com.dbhattarai.firm.security;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -7,7 +13,10 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Base64;
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Service;
@@ -22,6 +31,7 @@ public class TotpMfaService {
     private static final int SECRET_BYTE_LENGTH = 20;
     private static final int PERIOD_SECONDS = 30;
     private static final int DIGITS = 6;
+    private static final int QR_MARGIN = 2;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -38,6 +48,50 @@ public class TotpMfaService {
                 + "?secret=" + base32Secret
                 + "&issuer=" + encodedIssuer
                 + "&algorithm=SHA1&digits=6&period=30";
+    }
+
+    /**
+     * Renders the otpauth URI as an offline SVG QR code and returns it as a Base64
+     * {@code data:image/svg+xml} URI, so the TOTP secret never leaves the server.
+     */
+    public String buildQrCodeDataUri(String otpauthUri) {
+        Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
+        hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+        hints.put(EncodeHintType.MARGIN, QR_MARGIN);
+        hints.put(EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name());
+
+        BitMatrix matrix;
+        try {
+            matrix = new QRCodeWriter().encode(otpauthUri, BarcodeFormat.QR_CODE, 0, 0, hints);
+        } catch (WriterException ex) {
+            throw new IllegalStateException("Unable to render TOTP QR code", ex);
+        }
+
+        int width = matrix.getWidth();
+        int height = matrix.getHeight();
+        StringBuilder path = new StringBuilder();
+        for (int y = 0; y < height; y++) {
+            int x = 0;
+            while (x < width) {
+                if (!matrix.get(x, y)) {
+                    x++;
+                    continue;
+                }
+                int runStart = x;
+                while (x < width && matrix.get(x, y)) {
+                    x++;
+                }
+                path.append('M').append(runStart).append(' ').append(y)
+                        .append('h').append(x - runStart).append("v1h-").append(x - runStart).append('z');
+            }
+        }
+
+        String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + width + " " + height
+                + "\" shape-rendering=\"crispEdges\">"
+                + "<rect width=\"" + width + "\" height=\"" + height + "\" fill=\"#ffffff\"/>"
+                + "<path fill=\"#000000\" d=\"" + path + "\"/></svg>";
+        return "data:image/svg+xml;base64,"
+                + Base64.getEncoder().encodeToString(svg.getBytes(StandardCharsets.UTF_8));
     }
 
     public boolean verifyCode(String base32Secret, String code) {

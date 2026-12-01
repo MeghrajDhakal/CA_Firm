@@ -6,6 +6,7 @@
   <title>Two-Factor Verification | D Bhattarai &amp; Co</title>
   <link rel="stylesheet" th:href="@{/css/fonts.css}">
   <link rel="stylesheet" th:href="@{/css/styles.css}">
+  <link rel="stylesheet" th:href="@{/css/portal.css}">
 </head>
 <body>
   <main class="section section-surface">
@@ -27,11 +28,18 @@
       </div>
 
       <div class="booking-card">
-        <div th:if="${enrollmentMode}" class="summary-box" style="margin-bottom:1.25rem;" id="mfaEnrollmentBox">
-          <p class="field-label" style="margin-bottom:0.35rem;">Authenticator Setup Key (Base32)</p>
-          <p><code id="mfaEnrollmentSecret" th:text="${enrollmentSecret}">SECRET</code></p>
-          <p class="field-hint" style="margin-top:0.5rem;">OTPAuth URI (copy into authenticator if not scanning QR):</p>
-          <p style="word-break:break-all;font-size:0.8rem;"><code id="mfaOtpAuthUri" th:text="${otpauthUri}">otpauth://...</code></p>
+        <div th:if="${enrollmentMode}" class="summary-box mfa-enrollment-box" id="mfaEnrollmentBox">
+          <div class="mfa-qr-wrap" th:if="${qrCodeDataUri != null}">
+            <img id="mfaQrCodeImage" class="mfa-qr-img" th:src="${qrCodeDataUri}" width="200" height="200" alt="TOTP Authenticator QR Code">
+          </div>
+          <p class="field-label mfa-secret-label">Authenticator Setup Key (Base32)</p>
+          <div class="mfa-secret-row">
+            <code id="mfaEnrollmentSecret" class="mfa-secret-code" th:text="${enrollmentSecret}">SECRET</code>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyMfaSecretBtn">Copy Setup Key</button>
+            <span id="copyMfaSecretStatus" class="portal-muted" aria-live="polite"></span>
+          </div>
+          <p class="field-hint mfa-uri-hint">OTPAuth URI (copy into authenticator if not scanning QR):</p>
+          <p class="mfa-uri-text"><code id="mfaOtpAuthUri" th:text="${otpauthUri}">otpauth://...</code></p>
         </div>
 
         <div th:if="${param.error}" class="status-pill status-pill--critical" role="alert">
@@ -62,5 +70,53 @@
       </div>
     </div>
   </main>
+
+  <script th:if="${enrollmentMode}" th:attr="nonce=${cspNonce}">
+    (function () {
+      'use strict';
+      var copyBtn = document.getElementById('copyMfaSecretBtn');
+      var secretEl = document.getElementById('mfaEnrollmentSecret');
+      var statusEl = document.getElementById('copyMfaSecretStatus');
+      if (!copyBtn || !secretEl) return;
+
+      function setStatus(msg) {
+        if (statusEl) {
+          statusEl.textContent = msg;
+        }
+      }
+
+      copyBtn.addEventListener('click', function () {
+        var secret = (secretEl.textContent || '').trim();
+        if (!secret) return;
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(secret).then(
+            function () {
+              setStatus('Setup key copied.');
+            },
+            function () {
+              setStatus('Unable to copy automatically — please copy manually.');
+            }
+          );
+          return;
+        }
+
+        try {
+          var tmp = document.createElement('textarea');
+          tmp.value = secret;
+          tmp.setAttribute('readonly', '');
+          tmp.style.position = 'fixed';
+          tmp.style.opacity = '0';
+          document.body.appendChild(tmp);
+          tmp.select();
+          var copied = document.execCommand('copy');
+          document.body.removeChild(tmp);
+          setStatus(copied ? 'Setup key copied.' : 'Unable to copy automatically — please copy manually.');
+        } catch (err) {
+          setStatus('Unable to copy automatically — please copy manually.');
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

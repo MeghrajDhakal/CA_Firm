@@ -70,7 +70,9 @@ public class MfaController {
                 userRepository.save(user);
             }
             model.addAttribute("enrollmentSecret", secret);
-            model.addAttribute("otpauthUri", totpMfaService.buildOtpAuthUri(user.getUsername(), secret));
+            String otpauthUri = totpMfaService.buildOtpAuthUri(user.getUsername(), secret);
+            model.addAttribute("otpauthUri", otpauthUri);
+            model.addAttribute("qrCodeDataUri", totpMfaService.buildQrCodeDataUri(otpauthUri));
         }
         return "portal/mfa";
     }
@@ -198,10 +200,12 @@ public class MfaController {
                     user.getUsername(),
                     "SUCCESS",
                     "Pending TOTP rotation prepared");
+            String pendingOtpauthUri = totpMfaService.buildOtpAuthUri(user.getUsername(), pendingSecret);
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "secret", pendingSecret,
-                    "otpauthUri", totpMfaService.buildOtpAuthUri(user.getUsername(), pendingSecret)
+                    "otpauthUri", pendingOtpauthUri,
+                    "qrCodeDataUri", totpMfaService.buildQrCodeDataUri(pendingOtpauthUri)
             ));
         }
 
@@ -218,10 +222,12 @@ public class MfaController {
         userRepository.save(user);
 
         auditService.record("MFA_ENROLL_INITIATED", "USER", user.getUsername(), "SUCCESS", "TOTP secret generated");
+        String otpauthUri = totpMfaService.buildOtpAuthUri(user.getUsername(), secret);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "secret", secret,
-                "otpauthUri", totpMfaService.buildOtpAuthUri(user.getUsername(), secret)
+                "otpauthUri", otpauthUri,
+                "qrCodeDataUri", totpMfaService.buildQrCodeDataUri(otpauthUri)
         ));
     }
 

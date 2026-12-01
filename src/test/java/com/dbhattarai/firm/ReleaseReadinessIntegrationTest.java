@@ -22,25 +22,17 @@ import com.dbhattarai.firm.config.DemoPortfolioSeeder;
 import com.dbhattarai.firm.config.ProductionSafetyValidator;
 import com.dbhattarai.firm.portal.Client;
 import com.dbhattarai.firm.portal.ClientRepository;
-import com.dbhattarai.firm.portal.Task;
 import com.dbhattarai.firm.portal.TaskRepository;
-import com.dbhattarai.firm.portal.TaskStatus;
 import com.dbhattarai.firm.portal.User;
 import com.dbhattarai.firm.portal.UserRepository;
 import com.dbhattarai.firm.practice.DocumentVaultService;
-import com.dbhattarai.firm.practice.Engagement;
 import com.dbhattarai.firm.practice.EngagementRepository;
-import com.dbhattarai.firm.practice.EngagementStatus;
 import com.dbhattarai.firm.practice.MalwareScanner;
 import com.dbhattarai.firm.practice.NotificationOutbox;
 import com.dbhattarai.firm.practice.NotificationOutboxRepository;
-import com.dbhattarai.firm.practice.PracticeAreaCode;
 import com.dbhattarai.firm.practice.RestoreDrillCliRunner;
 import com.dbhattarai.firm.practice.UdinRepository;
-import com.dbhattarai.firm.practice.VaultDocument;
 import com.dbhattarai.firm.practice.VaultDocumentRepository;
-import com.dbhattarai.firm.publicsite.entity.Consultation;
-import com.dbhattarai.firm.publicsite.entity.QuickCallback;
 import com.dbhattarai.firm.publicsite.repository.ConsultationRepository;
 import com.dbhattarai.firm.publicsite.repository.QuickCallbackRepository;
 import com.dbhattarai.firm.security.AuditEvent;
@@ -52,7 +44,6 @@ import com.dbhattarai.firm.security.MfaRecoveryCodeRepository;
 import com.dbhattarai.firm.security.PiiCryptoService;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.math.BigDecimal;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -117,7 +108,6 @@ class ReleaseReadinessIntegrationTest extends AbstractIntegrationTest {
 
     private User adminUser;
     private User employeeUser;
-    private Client client;
 
     @BeforeEach
     void resetDatabase() {
@@ -138,7 +128,7 @@ class ReleaseReadinessIntegrationTest extends AbstractIntegrationTest {
                 "partner.admin", passwordEncoder.encode("AdminPass#2026"), "CA Deepak Bhattarai", "ROLE_ADMIN"));
         employeeUser = userRepository.save(new User(
                 "associate.one", passwordEncoder.encode("StaffPass#2026"), "Ananya Das", "ROLE_EMPLOYEE"));
-        client = clientRepository.save(new Client(
+        clientRepository.save(new Client(
                 "Brahmaputra Tea Estates Pvt Ltd",
                 "AABCB1234F",
                 "18AABCB1234F1Z5",
